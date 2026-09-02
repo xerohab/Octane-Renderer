@@ -5,9 +5,18 @@ export class ModMuteMessageComposer implements IMessageComposer<ConstructorParam
 {
     private _data: ConstructorParameters<typeof ModMuteMessageComposer>;
 
-    constructor(userId: number, message: string, categoryId: number, issueId: number = -1)
+    constructor(
+        userId: number,
+        message: string,
+        categoryId: number,
+        issueId: number = -1)
     {
-        this._data = [userId, message, categoryId];
+        this._data = [
+            userId,
+            message,
+            categoryId
+        ];
+
         if(issueId != ModBanMessageComposer.NO_ISSUE_ID)
         {
             this._data.push(issueId);

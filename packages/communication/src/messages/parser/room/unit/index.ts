@@ -5,6 +5,7 @@ export * from './RoomUnitExpressionParser';
 export * from './RoomUnitHandItemParser';
 export * from './RoomUnitHandItemReceivedParser';
 export * from './RoomUnitHabbiconParser';
+export * from './RoomUnitStickerParser';
 export * from './RoomUnitIdleParser';
 export * from './RoomUnitInfoParser';
 export * from './RoomUnitNumberParser';

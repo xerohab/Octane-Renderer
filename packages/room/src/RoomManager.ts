@@ -113,17 +113,46 @@ export class RoomManager implements IRoomManager, IRoomInstanceContainer
         let asset: IGraphicAssetCollection = null;
         let isLoading = false;
 
+        console.log('[PET ROOM DEBUG] createRoomObjectAndInitalize ENTER', {
+            roomId,
+            objectId,
+            type,
+            category,
+            isLoaderType: GetRoomContentLoader().isLoaderType(type),
+            collectionExists: !!GetRoomContentLoader().getCollection(type),
+            petIndex: GetRoomContentLoader().pets[type],
+            placeholder: GetRoomContentLoader().getPlaceholderName(type)
+        });
+
         if(GetRoomContentLoader().isLoaderType(type))
         {
             asset = GetRoomContentLoader().getCollection(type);
+
+            console.log('[PET ROOM DEBUG] after getCollection', {
+                type,
+                collectionExists: !!asset,
+                visualizationType: asset?.data?.visualizationType,
+                logicType: asset?.data?.logicType
+            });
 
             if(!asset)
             {
                 isLoading = true;
 
+                console.log('[PET ROOM DEBUG] ABOUT TO DOWNLOAD', {
+                    type,
+                    petIndex: GetRoomContentLoader().pets[type]
+                });
+
                 GetRoomContentLoader().downloadAssetSync(type);
 
                 assetName = GetRoomContentLoader().getPlaceholderName(type);
+
+                console.log('[PET ROOM DEBUG] USING PLACEHOLDER', {
+                    type,
+                    assetName,
+                    placeholderExists: !!GetRoomContentLoader().getCollection(assetName)
+                });
                 asset = GetRoomContentLoader().getCollection(assetName);
 
                 if(!asset) return null;

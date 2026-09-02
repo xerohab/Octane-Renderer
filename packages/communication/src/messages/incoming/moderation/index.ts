@@ -13,3 +13,4 @@ export * from './RoomChatlogEvent';
 export * from './RoomVisitsEvent';
 export * from './UserBannedMessageEvent';
 export * from './UserChatlogEvent';
+export * from './SanctionBotProfilesEvent';

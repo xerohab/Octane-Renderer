@@ -657,4 +657,16 @@ export class OutgoingHeader
     // Use habbicon (client -> server). 9417 to match emulator RoomUserHabbiconEvent;
     // 6010 is reserved by SnowWar EDIT_ROOM.
     public static USE_HABBICON = 9417;
+
+    // Use sticker (client -> emulator)
+    public static USE_STICKER = 9418;
+    public static readonly CREATE_MESSENGER_GROUP: number = 9420;
+    // Sanction bot moderation controls
+    public static readonly SANCTION_BOT_PROFILES_REQUEST: number = 9421;
+    public static readonly SANCTION_BOT_SELECT: number = 9422;
+
+    // Sanction bot moderation controls
+
+
+
 }

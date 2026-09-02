@@ -2,7 +2,7 @@
 import { AvatarAction, IRoomGeometry, IRoomObjectModel, IVector3D, MouseEventType, RoomObjectVariable } from '@nitrots/api';
 import { RoomObjectFurnitureActionEvent, RoomObjectMouseEvent, RoomObjectMoveEvent, RoomSpriteMouseEvent } from '@nitrots/events';
 import { GetTickerTime, Vector3d } from '@nitrots/utils';
-import { ObjectAvatarCarryObjectUpdateMessage, ObjectAvatarChatUpdateMessage, ObjectAvatarDanceUpdateMessage, ObjectAvatarEffectUpdateMessage, ObjectAvatarExpressionUpdateMessage, ObjectAvatarFigureUpdateMessage, ObjectAvatarFlatControlUpdateMessage, ObjectAvatarGestureUpdateMessage, ObjectAvatarHabbiconUpdateMessage, ObjectAvatarMutedUpdateMessage, ObjectAvatarOwnMessage, ObjectAvatarPlayerValueUpdateMessage, ObjectAvatarPlayingGameUpdateMessage, ObjectAvatarPostureUpdateMessage, ObjectAvatarSelectedMessage, ObjectAvatarSignUpdateMessage, ObjectAvatarSleepUpdateMessage, ObjectAvatarTypingUpdateMessage, ObjectAvatarUpdateMessage, ObjectAvatarUseObjectUpdateMessage, RoomObjectUpdateMessage } from '../../messages';
+import { ObjectAvatarCarryObjectUpdateMessage, ObjectAvatarChatUpdateMessage, ObjectAvatarDanceUpdateMessage, ObjectAvatarEffectUpdateMessage, ObjectAvatarExpressionUpdateMessage, ObjectAvatarFigureUpdateMessage, ObjectAvatarFlatControlUpdateMessage, ObjectAvatarGestureUpdateMessage, ObjectAvatarHabbiconUpdateMessage, ObjectAvatarMutedUpdateMessage, ObjectAvatarOwnMessage, ObjectAvatarPlayerValueUpdateMessage, ObjectAvatarPlayingGameUpdateMessage, ObjectAvatarPostureUpdateMessage, ObjectAvatarSelectedMessage, ObjectAvatarSignUpdateMessage, ObjectAvatarSleepUpdateMessage, ObjectAvatarStickerUpdateMessage, ObjectAvatarTypingUpdateMessage, ObjectAvatarUpdateMessage, ObjectAvatarUseObjectUpdateMessage, RoomObjectUpdateMessage } from '../../messages';
 import { HabbiconAssetManager } from '../visualization/avatar/additions/HabbiconAssetManager';
 import { MovingObjectLogic } from './MovingObjectLogic';
 
@@ -16,6 +16,7 @@ export class AvatarLogic extends MovingObjectLogic
     private static EFFECT_TYPE_SPLASH_DARK: number = 184;
     private static EFFECT_TYPE_SWIM_DARK: number = 185;
     private static HABBICON_VISIBLE_DURATION_MS: number = 6000;
+    private static STICKER_VISIBLE_DURATION_MS: number = 6000;
     private static HABBICON_SPIN_DURATION_MS: number = 3200;
     private static HABBICON_SPIN_STEP_MS: number = 100;
     private static HABBICON_SPIN_STEP_DEGREES: number = -45;
@@ -37,6 +38,7 @@ export class AvatarLogic extends MovingObjectLogic
     private _gestureEndTimestamp: number;
     private _numberValueEndTimestamp: number;
     private _habbiconEndTimestamp: number;
+    private _stickerEndTimestamp: number;
     private _habbiconSpinStartTimestamp: number;
     private _habbiconSpinEndTimestamp: number;
     private _habbiconSpinOffset: number;
@@ -63,6 +65,7 @@ export class AvatarLogic extends MovingObjectLogic
         this._gestureEndTimestamp = 0;
         this._numberValueEndTimestamp = 0;
         this._habbiconEndTimestamp = 0;
+        this._stickerEndTimestamp = 0;
         this._habbiconSpinStartTimestamp = 0;
         this._habbiconSpinEndTimestamp = 0;
         this._habbiconSpinOffset = 0;
@@ -240,6 +243,13 @@ export class AvatarLogic extends MovingObjectLogic
             this._habbiconEndTimestamp = 0;
         }
 
+        if((this._stickerEndTimestamp > 0) && (time > this._stickerEndTimestamp))
+        {
+            model.setValue(RoomObjectVariable.FIGURE_STICKER, 0);
+            model.setValue(RoomObjectVariable.FIGURE_STICKER_TRIGGER_SEQUENCE, 0);
+            this._stickerEndTimestamp = 0;
+        }
+
         if(this._pendingSpinHabbiconId > 0)
         {
             this.updateHabbiconSpinForHabbicon(this._pendingSpinHabbiconId, this._habbiconSpinStartTimestamp || time, model);
@@ -359,6 +369,17 @@ export class AvatarLogic extends MovingObjectLogic
             model.setValue(RoomObjectVariable.FIGURE_HABBICON_TRIGGER_SEQUENCE, now);
             this._habbiconEndTimestamp = now + AvatarLogic.HABBICON_VISIBLE_DURATION_MS;
             this.updateHabbiconSpinForHabbicon(message.habbiconId, now, model);
+
+            return;
+        }
+
+        if(message instanceof ObjectAvatarStickerUpdateMessage)
+        {
+            const now = this.time;
+
+            model.setValue(RoomObjectVariable.FIGURE_STICKER, message.stickerId);
+            model.setValue(RoomObjectVariable.FIGURE_STICKER_TRIGGER_SEQUENCE, now);
+            this._stickerEndTimestamp = now + AvatarLogic.STICKER_VISIBLE_DURATION_MS;
 
             return;
         }

@@ -55,6 +55,24 @@ const patchGlTextureSystem = (r: Renderer): void =>
     }
 };
 
+const updateCanvasImageRendering = (r: Renderer, resolution?: number): void =>
+{
+    const canvas = r.canvas;
+
+    if(!canvas) return;
+
+    // Pixi already renders into a DPR-sized backing buffer through the renderer
+    // resolution + autoDensity settings. Do not apply a second nearest-neighbour
+    // scaling step to the completed canvas.
+    //
+    // Individual Nitro textures still use nearest-neighbour sampling through
+    // patchGlTextureSystem(), preserving Habbo/Nitro pixel-art assets.
+    //
+    // Leaving final presentation to the browser prevents integer-DPR / 4K
+    // displays from becoming visibly more jagged at 100% browser zoom.
+    canvas.style.imageRendering = 'auto';
+};
+
 const patchResizeSkip = (r: Renderer): void =>
 {
     const origResize = r.resize.bind(r);
@@ -62,6 +80,8 @@ const patchResizeSkip = (r: Renderer): void =>
     r.resize = ((width: number, height: number, resolution?: number): void =>
     {
         origResize(width, height, resolution);
+
+        updateCanvasImageRendering(r, resolution);
 
         const view = (r as any).view;
         const source = view?.texture?.source;
@@ -71,17 +91,22 @@ const patchResizeSkip = (r: Renderer): void =>
         source.resizeCanvas?.();
         source.emit('resize', source);
 
-        if(view.screen)
-        {
-            view.screen.width = source.width;
-            view.screen.height = source.height;
-        }
+        // Keep Pixi's screen rectangle in logical/CSS pixels.
+        // source.width/source.height describe the backing render surface and can
+        // differ from the logical viewport when DPR / browser zoom is not 1.
+        // Overwriting view.screen with those values makes room/camera sizing
+        // depend on DPR (for example 100% vs 80% browser zoom on a 4K display).
     }) as typeof r.resize;
 };
 
 export const PrepareRenderer = async (options: Partial<AutoDetectOptions>): Promise<Renderer> =>
 {
     renderer = await autoDetectRenderer(options);
+
+    // Keep nearest-neighbour presentation for integer DPR values. Fractional
+    // DPR must allow the browser to composite the high-resolution backing
+    // canvas normally or the finished room is unevenly pixel-scaled.
+    updateCanvasImageRendering(renderer, Number((options as any).resolution));
 
     renderer.events?.destroy();
 

@@ -5,7 +5,7 @@ import { Container, RenderTexture, Sprite, Texture } from 'pixi.js';
 import { RoomObjectSpriteVisualization } from '../RoomObjectSpriteVisualization';
 import { RoomWindowReflectionState } from '../RoomWindowReflectionState';
 import { AvatarVisualizationData } from './AvatarVisualizationData';
-import { ExpressionAdditionFactory, FloatingIdleZAddition, GameClickTargetAddition, GuideStatusBubbleAddition, HabbiconBubbleAddition, IAvatarAddition, MutedBubbleAddition, NumberBubbleAddition, TypingBubbleAddition } from './additions';
+import { ExpressionAdditionFactory, FloatingIdleZAddition, GameClickTargetAddition, GuideStatusBubbleAddition, HabbiconBubbleAddition, IAvatarAddition, StickerBubbleAddition, MutedBubbleAddition, NumberBubbleAddition, TypingBubbleAddition } from './additions';
 
 export class AvatarVisualization extends RoomObjectSpriteVisualization implements IAvatarImageListener, IAvatarEffectListener
 {
@@ -18,6 +18,7 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
     private static MUTED_BUBBLE_ID: number = 6;
     private static GUIDE_BUBBLE_ID: number = 7;
     private static HABBICON_BUBBLE_ID: number = 8;
+    private static STICKER_BUBBLE_ID: number = 90;
     private static OWN_USER_ID: number = 4;
     private static UPDATE_TIME_INCREASER: number = 41;
     private static AVATAR_LAYER_ID: number = 0;
@@ -67,6 +68,7 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
     private _useObject: number;
     private _ownUser: boolean;
     private _habbiconTriggerSequence: number;
+    private _stickerTriggerSequence: number;
     private _habbiconSpinOffset: number;
 
     private _isLaying: boolean;
@@ -127,6 +129,7 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
         this._useObject = 0;
         this._ownUser = false;
         this._habbiconTriggerSequence = 0;
+        this._stickerTriggerSequence = 0;
         this._habbiconSpinOffset = 0;
 
         this._isLaying = false;
@@ -898,6 +901,33 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
         if(habbiconSpinOffset !== this._habbiconSpinOffset)
         {
             this._habbiconSpinOffset = habbiconSpinOffset;
+            needsUpdate = true;
+        }
+
+        const stickerId = (model.getValue<number>(RoomObjectVariable.FIGURE_STICKER) || 0);
+        const stickerTriggerSequence = (model.getValue<number>(RoomObjectVariable.FIGURE_STICKER_TRIGGER_SEQUENCE) || 0);
+        const stickerAddition = this.getAddition(AvatarVisualization.STICKER_BUBBLE_ID) as StickerBubbleAddition;
+
+        if(stickerId > 0)
+        {
+            if(!stickerAddition ||
+                (stickerAddition.stickerId !== stickerId) ||
+                (stickerTriggerSequence !== this._stickerTriggerSequence))
+            {
+                this.removeAddition(AvatarVisualization.STICKER_BUBBLE_ID);
+                this.addAddition(new StickerBubbleAddition(
+                    AvatarVisualization.STICKER_BUBBLE_ID,
+                    stickerId,
+                    stickerTriggerSequence,
+                    this));
+
+                this._stickerTriggerSequence = stickerTriggerSequence;
+                needsUpdate = true;
+            }
+        }
+        else if(stickerAddition)
+        {
+            this.removeAddition(AvatarVisualization.STICKER_BUBBLE_ID);
             needsUpdate = true;
         }
 

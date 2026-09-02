@@ -40,7 +40,8 @@ describe('messenger composers', () =>
     {
         expect(new RequestMessengerConversationsComposer().getMessageArray()).toEqual([]);
         expect(new RequestMessengerHistoryComposer(42, 900, 30).getMessageArray()).toEqual([ 42, 900, 30 ]);
-        expect(new SendMessengerMessageComposer(42, 7, 11, 0, 'hello', '').getMessageArray()).toEqual([ 42, 7, 11, 0, 'hello', '' ]);
+        expect(new SendMessengerMessageComposer(42, 7, 11, 0, 'hello', '').getMessageArray()).toEqual([ 42, 7, 11, 0, 'hello', '', 0 ]);
+        expect(new SendMessengerMessageComposer(42, 7, 12, 0, 'reply', '', 899).getMessageArray()).toEqual([ 42, 7, 12, 0, 'reply', '', 899 ]);
         expect(new MarkMessengerReadComposer(42, 900).getMessageArray()).toEqual([ 42, 900 ]);
     });
 });
@@ -64,11 +65,11 @@ describe('messenger parsers', () =>
         parser.flush();
         parser.parse(wrapper(w => {
             w.writeInt(42); w.writeByte(1); w.writeInt(1); w.writeInt(900); w.writeInt(7);
-            w.writeInt(0); w.writeString('hello'); w.writeString(''); w.writeInt(1234);
+            w.writeInt(0); w.writeString('hello'); w.writeString(''); w.writeInt(1234); w.writeInt(899);
         }));
         expect(parser.conversationId).toBe(42);
         expect(parser.hasMore).toBe(true);
-        expect(parser.messages[0]).toMatchObject({ id: 900, senderId: 7, message: 'hello' });
+        expect(parser.messages[0]).toMatchObject({ id: 900, senderId: 7, message: 'hello', replyToMessageId: 899 });
     });
 
     it('parses acknowledgement, failure, realtime message and read cursor', () =>
@@ -83,9 +84,9 @@ describe('messenger parsers', () =>
 
         const realtime = new MessengerMessageParser();
         realtime.flush(); realtime.parse(wrapper(w => {
-            w.writeInt(42); w.writeInt(900); w.writeInt(7); w.writeInt(0); w.writeString('hello'); w.writeString(''); w.writeInt(1234);
+            w.writeInt(42); w.writeInt(900); w.writeInt(7); w.writeInt(0); w.writeString('hello'); w.writeString(''); w.writeInt(1234); w.writeInt(899);
         }));
-        expect(realtime.message).toMatchObject({ conversationId: 42, id: 900 });
+        expect(realtime.message).toMatchObject({ conversationId: 42, id: 900, replyToMessageId: 899 });
 
         const read = new MessengerReadCursorParser();
         read.flush(); read.parse(wrapper(w => { w.writeInt(42); w.writeInt(7); w.writeInt(900); }));

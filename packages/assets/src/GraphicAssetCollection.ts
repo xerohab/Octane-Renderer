@@ -145,11 +145,27 @@ export class GraphicAssetCollection implements IGraphicAssetCollection
 
             let color = palette.color1;
 
-            if(color && color.length > 0) colorOne = parseInt(color, 16);
+            if(color && color.length > 0)
+            {
+                colorOne = parseInt(color, 16);
+            }
+            else if(palette.rgb && palette.rgb.length > 1)
+            {
+                const [r, g, b] = palette.rgb[1];
+
+                colorOne = ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF);
+            }
 
             color = palette.color2;
 
-            if(color && color.length > 0) colorTwo = parseInt(color, 16);
+            if(color && color.length > 0)
+            {
+                colorTwo = parseInt(color, 16);
+            }
+            else
+            {
+                colorTwo = colorOne;
+            }
 
             this._palettes.set(id, new GraphicAssetPalette(palette.rgb, colorOne, colorTwo));
         }
@@ -201,22 +217,79 @@ export class GraphicAssetCollection implements IGraphicAssetCollection
         {
             asset = this.getAsset(name);
 
-            if(!asset || !asset.usesPalette) return asset;
+            console.log('[BABY PALETTE DEBUG]', {
+                collection: this._name,
+                assetName: name,
+                assetSource: asset?.source,
+                usesPalette: asset?.usesPalette,
+                paletteName,
+                saveName
+            });
+
+            if(!asset) return asset;
+
+            const hybridBabyPet = (
+                this._name === 'babymeisje' ||
+                this._name === 'bb_hbx' ||
+                this._name === 'bbwibb'
+            );
+
+            if(!asset.usesPalette && !hybridBabyPet) return asset;
 
             const palette = this.getPalette(paletteName);
 
             if(palette)
             {
-                const texture = palette.applyPalette(asset.texture);
+                console.log('[BABY HYBRID APPLY]', {
+                    collection: this._name,
+                    assetName: name,
+                    assetSource: asset.source,
+                    usesPalette: asset.usesPalette,
+                    paletteName,
+                    hybridBabyPet
+                });
+
+                let texture: Texture;
+
+                if(hybridBabyPet)
+                {
+                    const basePalette = this.getPalette('0') as GraphicAssetPalette;
+
+                    texture = basePalette
+                        ? (palette as GraphicAssetPalette).applyHybridPetPalette(asset.texture, basePalette)
+                        : asset.texture;
+                }
+                else
+                {
+                    texture = palette.applyPalette(asset.texture);
+                }
 
                 if(texture)
                 {
                     this._paletteAssetNames.push(saveName);
 
-                    this.createAsset(saveName, (asset.source + '@' + paletteName), texture, asset.flipH, asset.flipV, asset.x, asset.y, false);
+                    this.createAsset(
+                        saveName,
+                        (asset.source + '@' + paletteName),
+                        texture,
+                        asset.flipH,
+                        asset.flipV,
+                        asset.x,
+                        asset.y,
+                        false
+                    );
 
                     asset = this.getAsset(saveName);
                 }
+            }
+            else if(hybridBabyPet)
+            {
+                console.warn('[BABY PALETTE MISSING]', {
+                    collection: this._name,
+                    assetName: name,
+                    paletteName,
+                    availablePalettes: this.getPaletteNames()
+                });
             }
         }
 

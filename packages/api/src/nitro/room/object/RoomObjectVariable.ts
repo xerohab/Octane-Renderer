@@ -37,6 +37,8 @@ export class RoomObjectVariable
     public static FIGURE_HABBICON: string = 'figure_habbicon';
     public static FIGURE_HABBICON_TRIGGER_SEQUENCE: string = 'figure_habbicon_trigger_sequence';
     public static FIGURE_HABBICON_SPIN_OFFSET: string = 'figure_habbicon_spin_offset';
+    public static FIGURE_STICKER: string = 'figure_sticker';
+    public static FIGURE_STICKER_TRIGGER_SEQUENCE: string = 'figure_sticker_trigger_sequence';
     public static HEAD_DIRECTION: string = 'head_direction';
     public static FURNITURE_CUSTOM_VARIABLES: string = 'furniture_custom_variables';
     public static FURNITURE_AUTOMATIC_STATE_INDEX: string = 'furniture_automatic_state_index';

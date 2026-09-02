@@ -181,10 +181,31 @@ export class RoomContentLoader implements IRoomContentLoader
     public getPetColorResult(petIndex: number, paletteIndex: number): IPetColorResult
     {
         const colorResults = this._petColors.get(petIndex);
+        const result = colorResults?.get(paletteIndex);
+
+        if((petIndex === 24) || (petIndex === 37))
+        {
+            console.log('[PET COLOR DEBUG]', {
+                petIndex,
+                paletteIndex,
+                hasColorResults: !!colorResults,
+                availablePaletteIds: colorResults ? Array.from(colorResults.keys()) : [],
+                hasResult: !!result,
+                primaryColor: result?.primaryColor,
+                secondaryColor: result?.secondaryColor,
+                primaryHex: result?.primaryColor !== undefined
+                    ? '#' + result.primaryColor.toString(16).padStart(6, '0').toUpperCase()
+                    : 'NONE',
+                secondaryHex: result?.secondaryColor !== undefined
+                    ? '#' + result.secondaryColor.toString(16).padStart(6, '0').toUpperCase()
+                    : 'NONE',
+                tag: result?.tag
+            });
+        }
 
         if(!colorResults) return null;
 
-        return colorResults.get(paletteIndex);
+        return result;
     }
 
     public getPetColorResultsForTag(petIndex: number, tagName: string): IPetColorResult[]
@@ -342,6 +363,12 @@ export class RoomContentLoader implements IRoomContentLoader
     {
         const assetUrl: string = this.getAssetUrls(type)?.[0];
 
+        console.log('[PET ASSET DEBUG] downloadAssetSync', {
+            type,
+            assetUrl,
+            petIndex: this._pets[type]
+        });
+
         if(!assetUrl || !assetUrl.length) return;
 
         if((this._pendingContentTypes.indexOf(type) >= 0)) return;
@@ -354,10 +381,32 @@ export class RoomContentLoader implements IRoomContentLoader
             {
                 const petIndex = this._pets[type];
 
+                console.log('[PET ASSET DEBUG] downloaded', {
+                    type,
+                    assetUrl,
+                    petIndex,
+                    collectionExists: !!this.getCollection(type)
+                });
+
                 if(petIndex !== undefined)
                 {
                     const collection = this.getCollection(type);
+
+                    console.log('[PET ASSET DEBUG] collection', {
+                        type,
+                        petIndex,
+                        collectionExists: !!collection,
+                        paletteData: collection?.data?.palettes
+                    });
+
                     const keys = collection.getPaletteNames();
+
+                    console.log('[PET ASSET DEBUG] palettes', {
+                        type,
+                        petIndex,
+                        keys,
+                        count: keys.length
+                    });
                     const palettes: Map<number, IPetColorResult> = new Map();
 
                     for(const key of keys)
@@ -390,6 +439,12 @@ export class RoomContentLoader implements IRoomContentLoader
     {
         const assetUrl: string = this.getAssetUrls(type)?.[0];
 
+        console.log('[PET ASSET DEBUG] downloadAsset', {
+            type,
+            assetUrl,
+            petIndex: this._pets[type]
+        });
+
         if(!assetUrl || !assetUrl.length) return;
 
         if((this._pendingContentTypes.indexOf(type) >= 0)) return;
@@ -405,10 +460,32 @@ export class RoomContentLoader implements IRoomContentLoader
 
         const petIndex = this._pets[type];
 
+        console.log('[PET ASSET DEBUG] downloaded-async', {
+            type,
+            assetUrl,
+            petIndex,
+            collectionExists: !!this.getCollection(type)
+        });
+
         if(petIndex !== undefined)
         {
             const collection = this.getCollection(type);
+
+            console.log('[PET ASSET DEBUG] collection-async', {
+                type,
+                petIndex,
+                collectionExists: !!collection,
+                paletteData: collection?.data?.palettes
+            });
+
             const keys = collection.getPaletteNames();
+
+            console.log('[PET ASSET DEBUG] palettes-async', {
+                type,
+                petIndex,
+                keys,
+                count: keys.length
+            });
             const palettes: Map<number, IPetColorResult> = new Map();
 
             for(const key of keys)

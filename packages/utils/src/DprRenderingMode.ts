@@ -4,7 +4,7 @@ export type DprScaleMode = 'nearest' | 'linear';
 
 export const GetDesiredScaleMode = (): DprScaleMode => 'nearest';
 
-export const GetDesiredResolution = (): number => Math.max(1, Math.ceil(window.devicePixelRatio));
+export const GetDesiredResolution = (): number => Math.max(1, Number(window.devicePixelRatio) || 1);
 
 export const StartDprRenderingModeWatcher = (): void =>
 {

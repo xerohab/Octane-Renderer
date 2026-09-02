@@ -591,4 +591,12 @@ export class IncomingHeader
     // Room unit habbicon broadcast (server -> client). 9410 to match emulator
     // RoomUserHabbiconComposer; 6011 is reserved by SnowWar SAVE_EDITOR.
     public static UNIT_HABBICON = 9410;
+
+    // Room unit sticker broadcast (emulator -> client)
+    public static UNIT_STICKER = 9419;
+    // Sanction bot profile list (server -> client)
+    public static SANCTION_BOT_PROFILES = 9421;
+
+    // Sanction bot moderation controls
+
 }
