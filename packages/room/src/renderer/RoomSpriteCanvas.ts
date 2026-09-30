@@ -1,24 +1,15 @@
-import { IPlaneVisualization, IRoomCanvasMouseListener, IRoomGeometry, IRoomObject, IRoomObjectSprite, IRoomObjectSpriteVisualization, IRoomPlane, IRoomRenderingCanvas, IRoomSpriteCanvasContainer, IRoomSpriteMouseEvent, MouseEventType, RoomObjectSpriteData, RoomObjectSpriteType } from '@nitrots/api';
-import { GetConfiguration } from '@nitrots/configuration';
-import { RoomSpriteMouseEvent } from '@nitrots/events';
-import { GetTicker, TextureUtils, Vector3d } from '@nitrots/utils';
-import { Container, Graphics, Matrix, Point, Rectangle, Sprite, Texture } from 'pixi.js';
+import { IPlaneVisualization, IRoomCanvasMouseListener, IRoomGeometry, IRoomObject, IRoomObjectSprite, IRoomObjectSpriteVisualization, IRoomPlane, IRoomRenderingCanvas, IRoomSpriteCanvasContainer, IRoomSpriteMouseEvent, MouseEventType, RoomObjectSpriteData, RoomObjectSpriteType } from '@octane/api';
+import { GetConfiguration } from '@octane/configuration';
+import { RoomSpriteMouseEvent } from '@octane/events';
+import { GetTicker, TextureUtils, Vector3d } from '@octane/utils';
+import { Container, Graphics, Matrix, Point, PointData, Rectangle, Sprite, Texture } from 'pixi.js';
 import { RoomEnterEffect, RoomGeometry, RoomRotatingEffect, RoomShakingEffect } from '../utils';
 import { RoomObjectCache, RoomObjectCacheItem } from './cache';
+import { getObjectAltitudeDepth } from './ObjectAltitudeDepth';
 import { ExtendedSprite, ObjectMouseData, SortableSprite } from './utils';
 
 export class RoomSpriteCanvas implements IRoomRenderingCanvas
 {
-    // Sort-depth weight per unit of object altitude. The geometry's depth
-    // vector is nearly horizontal (0.5° vertical angle), so altitude alone
-    // contributes almost nothing to painter ordering. Classic ride-on
-    // furniture depends on it: queue tiles push their layers back 0.9 tiles
-    // (asset z -900) and expect the rider's altitude (0.45) to cover the
-    // remaining fraction of the tile step (sqrt(0.5) per tile). 0.2 gives a
-    // 0.45-high rider ~0.09 depth (> the 0.071 shortfall), while a closer
-    // tile still outranks anything elevated less than ~3.5 units.
-    private static OBJECT_ALTITUDE_DEPTH: number = 0.2;
-
     private _geometry: RoomGeometry;
     private _animationFPS: number;
     private _renderTimestamp: number = 0;
@@ -33,6 +24,7 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
     private _lastBoundaryOffsetY: number = NaN;
     private _lastBoundaryGeometryId: number = -1;
     private _lastBoundaryScale: number = NaN;
+    private _lastBoundaryFlipped: boolean = false;
 
     private _sortableSprites: SortableSprite[] = [];
     private _spriteCount: number = 0;
@@ -53,9 +45,11 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
     private _mouseCheckCount: number = 0;
     private _mouseSpriteWasHit: boolean = false;
     private _mouseActiveObjects: Map<string, ObjectMouseData> = new Map();
+    private _mouseCheckedSprites: Set<string> = new Set();
     private _eventCache: Map<string, IRoomSpriteMouseEvent> = new Map();
     private _eventId: number = 0;
     private _scale: number = 1;
+    private _isFlipped: boolean = false;
 
     private _SafeStr_4507: boolean = false;
     private _rotation: number = 0;
@@ -254,20 +248,43 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
         }
     }
 
-    public setScale(scale: number, point: Point = null, offsetPoint: Point = null, isFlipForced: boolean = false): void
+    public setScale(scale: number, point: PointData = null, offsetPoint: PointData = null, isFlipForced: boolean = false): void
+    {
+        // The zoom scale is always positive; the flip is a separate flag so it
+        // can be toggled back and zooming keeps working while flipped.
+        this.setTransform(Math.abs(scale), this._isFlipped, point, offsetPoint);
+    }
+
+    public setFlip(flag: boolean, point: PointData = null, offsetPoint: PointData = null): void
+    {
+        this.setTransform(this._scale, flag, point, offsetPoint);
+    }
+
+    private setTransform(scale: number, isFlipped: boolean, point: PointData, offsetPoint: PointData): void
     {
         if(!this._master || !this._display) return;
 
-        if(!point) point = new Point((this._width / 2), (this._height / 2));
+        if(!point) point = { x: (this._width / 2), y: (this._height / 2) };
 
         if(!offsetPoint) offsetPoint = point;
 
-        point = this._display.toLocal(point);
+        // Keep the room content under `point` fixed: convert it to display space
+        // with the old transform, then place it back at `offsetPoint` with the new one.
+        const localX = ((point.x - this._screenOffsetX) / this.displayScale);
+        const localY = ((point.y - this._screenOffsetY) / this.displayScale);
 
         this._scale = scale;
+        this._isFlipped = isFlipped;
 
-        this.screenOffsetX = (offsetPoint.x - (point.x * this._scale));
-        this.screenOffsetY = (offsetPoint.y - (point.y * this._scale));
+        this.screenOffsetX = (offsetPoint.x - (localX * this.displayScale));
+        this.screenOffsetY = (offsetPoint.y - (localY * this.displayScale));
+    }
+
+    // Signed display scale on both axes: the official flip turns the room 180
+    // degrees around the anchor point, it is not a horizontal mirror.
+    private get displayScale(): number
+    {
+        return (this._isFlipped ? -this._scale : this._scale);
     }
 
     private updateBoundaryMask(): void
@@ -278,13 +295,16 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
         const offsetX = this._screenOffsetX;
         const offsetY = this._screenOffsetY;
         const scale = this._scale;
+        const displayScale = this.displayScale;
+        const flipped = this._isFlipped;
 
-        if(geometryId === this._lastBoundaryGeometryId && offsetX === this._lastBoundaryOffsetX && offsetY === this._lastBoundaryOffsetY && scale === this._lastBoundaryScale) return;
+        if(geometryId === this._lastBoundaryGeometryId && offsetX === this._lastBoundaryOffsetX && offsetY === this._lastBoundaryOffsetY && scale === this._lastBoundaryScale && flipped === this._lastBoundaryFlipped) return;
 
         this._lastBoundaryGeometryId = geometryId;
         this._lastBoundaryOffsetX = offsetX;
         this._lastBoundaryOffsetY = offsetY;
         this._lastBoundaryScale = scale;
+        this._lastBoundaryFlipped = flipped;
 
         const pts: { x: number; y: number }[] = [];
         const w2 = this._width / 2;
@@ -298,7 +318,7 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
 
             if(!viz || !viz.planes) continue;
 
-            for(const plane of (viz.planes as IRoomPlane[]))
+            for(const plane of (viz.planes))
             {
                 if(!plane || plane.type === 3) continue;
 
@@ -321,7 +341,7 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
 
                     if(!sp) continue;
 
-                    pts.push({ x: (sp.x + w2) * scale + offsetX, y: (sp.y + h2) * scale + offsetY });
+                    pts.push({ x: (sp.x + w2) * displayScale + offsetX, y: (sp.y + h2) * displayScale + offsetY });
                 }
             }
 
@@ -400,10 +420,10 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
         }
 
         return [
-            { x: hull[leftIdx].x - extension,  y: -extension },
+            { x: hull[leftIdx].x - extension, y: -extension },
             { x: hull[rightIdx].x + extension, y: -extension },
             { x: hull[rightIdx].x + extension, y: maxY + extension },
-            { x: hull[leftIdx].x - extension,  y: maxY + extension }
+            { x: hull[leftIdx].x - extension, y: maxY + extension }
         ];
     }
 
@@ -429,9 +449,9 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
             update = true;
         }
 
-        if(this._display.scale.x !== this._scale)
+        if((this._display.scale.x !== this.displayScale) || (this._display.scale.y !== this.displayScale))
         {
-            this._display.scale.set(this._scale);
+            this._display.scale.set(this.displayScale);
 
             update = true;
         }
@@ -482,14 +502,6 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
 
         this.updateBoundaryMask();
 
-
-        // `updateVisuals` only means that visualizations were given an
-        // animation tick. It does not mean that any visualization actually
-        // changed a sprite. `renderObject` marks the canvas dirty when its
-        // visualization counter, location, or forced update changes; treating
-        // every animation tick as dirty makes DOM preview consumers perform a
-        // full GPU readback and repaint at the configured animation FPS even
-        // for a completely static room.
         if(update) this._canvasUpdated = true;
 
         this._renderTimestamp = this._totalTimeRunning;
@@ -563,7 +575,7 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
 
         let x = vector.x;
         let y = vector.y;
-        let z = (vector.z - (object.getLocation().z * RoomSpriteCanvas.OBJECT_ALTITUDE_DEPTH));
+        let z = (vector.z - getObjectAltitudeDepth(object));
 
         if(x > 0) z = (z + (x * 1.2E-7));
         else z = (z + (-(x) * 1.2E-7));
@@ -626,7 +638,7 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
 
             sortableSprite.x = (spriteX - this._screenOffsetX);
             sortableSprite.y = (spriteY - this._screenOffsetY);
-            
+
             sortableSprite.z = ((z + sprite.relativeDepth) + (3.7E-11 * count));
 
             spriteCount++;
@@ -673,7 +685,7 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
         const extendedSprite = this.getExtendedSprite(index);
 
         if(!objectSprite || !extendedSprite) return false;
-		
+
         if(extendedSprite.varyingDepth !== objectSprite.varyingDepth)
         {
             if(extendedSprite.varyingDepth && !objectSprite.varyingDepth)
@@ -698,7 +710,7 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
             extendedSprite.varyingDepth = objectSprite.varyingDepth;
             extendedSprite.clickHandling = objectSprite.clickHandling;
             extendedSprite.skipMouseHandling = objectSprite.skipMouseHandling;
-            extendedSprite.filters = objectSprite.filters;
+            extendedSprite.setFilters(objectSprite.filters);
 
             const alpha = (objectSprite.alpha / 255);
 
@@ -708,18 +720,16 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
 
             if(extendedSprite.blendMode !== objectSprite.blendMode) extendedSprite.blendMode = objectSprite.blendMode;
 
-            if(extendedSprite.texture !== objectSprite.texture) extendedSprite.setTexture(objectSprite.texture);
-			
-			
-            // Per-sprite zoom (objectSprite.scale, default 1) combined with flip.
-            // Setting the magnitude directly (instead of reading the previous
-            // scale) avoids compounding across frames.
+            const objectTexture = ((objectSprite.texture && !objectSprite.texture.destroyed && objectSprite.texture.source) ? objectSprite.texture : Texture.EMPTY);
+
+            if(extendedSprite.texture !== objectTexture) extendedSprite.setTexture(objectTexture);
+
             const magnitude = (objectSprite.scale && (objectSprite.scale > 0)) ? objectSprite.scale : 1;
 
             extendedSprite.scale.x = objectSprite.flipH ? -magnitude : magnitude;
             extendedSprite.scale.y = objectSprite.flipV ? -magnitude : magnitude;
         }
-	
+
         extendedSprite.x = Math.round(sprite.x);
         extendedSprite.y = Math.round(sprite.y);
 
@@ -765,7 +775,7 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
         extendedSprite.clickHandling = sprite.clickHandling;
         extendedSprite.skipMouseHandling = sprite.skipMouseHandling;
         extendedSprite.blendMode = sprite.blendMode;
-        extendedSprite.filters = sprite.filters;
+        extendedSprite.setFilters(sprite.filters);
 
         if(!textureSet) extendedSprite.setTexture(sprite.texture);
 
@@ -794,9 +804,6 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
 
         if(spriteCount < 0) spriteCount = 0;
 
-        // Removing the last (or any trailing) sprite is a real visual change,
-        // even though there may be no remaining object whose renderObject call
-        // can set the dirty flag.
         if(spriteCount !== this._activeSpriteCount) this._canvasUpdated = true;
 
         if((spriteCount < this._activeSpriteCount) || !this._activeSpriteCount)
@@ -853,11 +860,6 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
 
     public update(): void
     {
-        if(!this._mouseCheckCount)
-        {
-            //this.checkMouseHits(this._mouseLocation.x, this._mouseLocation.y, MouseEventType.MOUSE_MOVE);
-        }
-
         this._mouseCheckCount = 0;
 
         this._eventId++;
@@ -877,10 +879,26 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
     {
         if(this._noSpriteVisibilityChecking) return true;
 
-        x = (((x - this._screenOffsetX) * this._scale) + this._screenOffsetX);
-        y = (((y - this._screenOffsetY) * this._scale) + this._screenOffsetY);
-        width = (width * this._scale);
-        height = (height * this._scale);
+        const displayScale = this.displayScale;
+
+        x = (((x - this._screenOffsetX) * displayScale) + this._screenOffsetX);
+        y = (((y - this._screenOffsetY) * displayScale) + this._screenOffsetY);
+        width = (width * displayScale);
+        height = (height * displayScale);
+
+        // A flipped room projects the sprite behind its origin, so the span is
+        // normalised back to a positive size before the bounds test.
+        if(width < 0)
+        {
+            x += width;
+            width = -width;
+        }
+
+        if(height < 0)
+        {
+            y += height;
+            height = -height;
+        }
 
         if(((x < this._width) && ((x + width) >= 0)) && ((y < this._height) && ((y + height) >= 0)))
         {
@@ -895,43 +913,53 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
         x = (x - this._screenOffsetX);
         y = (y - this._screenOffsetY);
 
-        this._mouseLocation.x = (x / this._scale);
-        this._mouseLocation.y = (y / this._scale);
+        // Screen coordinates map back through the signed scale, so a flipped
+        // room still hit-tests the sprite that is actually under the cursor.
+        const displayScale = this.displayScale;
+
+        this._mouseLocation.x = (x / displayScale);
+        this._mouseLocation.y = (y / displayScale);
 
         if((this._mouseCheckCount > 0) && (type == MouseEventType.MOUSE_MOVE)) return this._mouseSpriteWasHit;
 
-        this._mouseSpriteWasHit = this.checkMouseHits(Math.trunc(x / this._scale), Math.trunc(y / this._scale), type, altKey, ctrlKey, shiftKey, buttonDown);
+        this._mouseSpriteWasHit = this.checkMouseHits(Math.trunc(x / displayScale), Math.trunc(y / displayScale), type, altKey, ctrlKey, shiftKey, buttonDown);
 
         this._mouseCheckCount++;
 
         return this._mouseSpriteWasHit;
     }
 
+    private static SCRATCH_MOUSE_POINT: Point = new Point();
+
     private checkMouseHits(x: number, y: number, type: string, altKey: boolean = false, ctrlKey: boolean = false, shiftKey: boolean = false, buttonDown: boolean = false): boolean
     {
-        const checkedSprites: string[] = [];
+        const checkedSprites = this._mouseCheckedSprites;
+
+        checkedSprites.clear();
 
         let didHitSprite = false;
         let mouseEvent: IRoomSpriteMouseEvent = null;
         let spriteId = (this._activeSpriteCount - 1);
 
+        const hitPoint = RoomSpriteCanvas.SCRATCH_MOUSE_POINT;
+
         while(spriteId >= 0)
         {
             const extendedSprite = this.getExtendedSprite(spriteId);
 
-            if(extendedSprite && extendedSprite.containsPoint(new Point((x - extendedSprite.x), (y - extendedSprite.y))))
+            if(extendedSprite && (hitPoint.set((x - extendedSprite.x), (y - extendedSprite.y)), extendedSprite.containsPoint(hitPoint)))
             {
                 if(!extendedSprite.skipMouseHandling)
                 {
                     if(extendedSprite.clickHandling && ((type === MouseEventType.MOUSE_CLICK) || (type === MouseEventType.DOUBLE_CLICK)))
                     {
-                        //
+                        // The sprite handles its own clicks; nothing to dispatch here.
                     }
                     else
                     {
                         const identifier = this.getExtendedSpriteIdentifier(extendedSprite);
 
-                        if(checkedSprites.indexOf(identifier) === -1)
+                        if(!checkedSprites.has(identifier))
                         {
                             const tag = extendedSprite.tag;
 
@@ -974,7 +1002,7 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
                                 this.bufferMouseEvent(mouseEvent, identifier);
                             }
 
-                            checkedSprites.push(identifier);
+                            checkedSprites.add(identifier);
                         }
 
                         didHitSprite = true;
@@ -985,40 +1013,18 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
             spriteId--;
         }
 
-        const keys: string[] = [];
-
-        for(const key of this._mouseActiveObjects.keys()) key && keys.push(key);
-
-        let index = 0;
-
-        while(index < keys.length)
+        for(const [ key, existing ] of this._mouseActiveObjects)
         {
-            const key = keys[index];
+            if(!key || checkedSprites.has(key)) continue;
 
-            if(checkedSprites.indexOf(key) >= 0) keys[index] = null;
+            this._mouseActiveObjects.delete(key);
 
-            index++;
+            const mouseEvent = this.createMouseEvent(0, 0, 0, 0, MouseEventType.ROLL_OUT, existing.spriteTag, altKey, ctrlKey, shiftKey, buttonDown);
+
+            this.bufferMouseEvent(mouseEvent, key);
         }
 
-        index = 0;
-
-        while(index < keys.length)
-        {
-            const key = keys[index];
-
-            if(key !== null)
-            {
-                const existing = this._mouseActiveObjects.get(key);
-
-                if(existing) this._mouseActiveObjects.delete(key);
-
-                const mouseEvent = this.createMouseEvent(0, 0, 0, 0, MouseEventType.ROLL_OUT, existing.spriteTag, altKey, ctrlKey, shiftKey, buttonDown);
-
-                this.bufferMouseEvent(mouseEvent, key);
-            }
-
-            index++;
-        }
+        checkedSprites.clear();
 
         this.processMouseEvents();
         this._mouseOldX = x;
@@ -1081,10 +1087,12 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
         this._noSpriteVisibilityChecking = true;
 
         const currentScale = this._scale;
+        const currentFlipped = this._isFlipped;
         const currentOffsetX = this._screenOffsetX;
         const currentOffsetY = this._screenOffsetY;
 
-        this.setScale(1);
+        // Captures are always taken unflipped at scale 1.
+        this.setTransform(1, false, null, null);
 
         this._screenOffsetX = 0;
         this._screenOffsetY = 0;
@@ -1100,7 +1108,7 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
 
         this._noSpriteVisibilityChecking = false;
 
-        this.setScale(currentScale);
+        this.setTransform(currentScale, currentFlipped, null, null);
 
         this._screenOffsetX = currentOffsetX;
         this._screenOffsetY = currentOffsetY;
@@ -1328,6 +1336,11 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
     public get scale(): number
     {
         return this._scale;
+    }
+
+    public get isFlipped(): boolean
+    {
+        return this._isFlipped;
     }
 
     public get width(): number

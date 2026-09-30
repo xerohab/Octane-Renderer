@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 
 export interface ISoundboardCatalogSound
 {
@@ -55,5 +55,8 @@ export class SoundboardCatalogParser implements IMessageParser
         return true;
     }
 
-    public get sounds(): ISoundboardCatalogSound[] { return this._sounds; }
+    public get sounds(): ISoundboardCatalogSound[]
+    {
+        return this._sounds;
+    }
 }

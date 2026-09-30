@@ -10,7 +10,7 @@ export class IncomingHeader
     // Original packets
     public static ACHIEVEMENT_LIST = 305;
     public static AUTHENTICATED = 2491;
-	public static AVAILABLE_COMMANDS = 4050;
+    public static AVAILABLE_COMMANDS = 4050;
     public static AVAILABILITY_STATUS = 2033;
     public static BUILDERS_CLUB_EXPIRED = 1452;
     public static CLUB_OFFERS = 2405;
@@ -49,6 +49,10 @@ export class IncomingHeader
     public static GAME_CENTER_DIRECTORY_STATUS = 2246;
     public static GAME_CENTER_STARTING_GAME_FAILED = 2142;
     public static GAME_CENTER_JOINING_FAILED = 1730;
+    public static GAME_CENTER_GAME_NOT_FOUND = 444;
+    public static GAME_CENTER_GAME_CANCELLED = 3493;
+    public static GAME_CENTER_USER_BLOCKED = 3508;
+    public static SNOWWAR_GAME_TOKENS = 3419;
     public static GAMESTATUSMESSAGE = 3805;
     public static GAMEACHIEVEMENTS = 1689;
     public static GAMEINVITE = 904;
@@ -97,6 +101,15 @@ export class IncomingHeader
     public static CHEST_FURNI_CHUNK = 9322;
     public static CHEST_FURNI_DELTA = 9323;
     public static CHEST_OPEN = 9327;
+    public static WIRED_CHEST_ROOM_LOGS = 9328;
+    public static WIRED_CHEST_LOCK_STATE = 9329;
+    public static CHEST_UPGRADE_RESULT = 9335;
+    public static CHEST_NOTIFICATION = 9336;
+    public static WIRED_CHEST_TRANSACTION_DETAILS = 9330;
+    public static WIRED_TRADE_OPEN = 9331;
+    public static WIRED_TRADE_ITEMS = 9332;
+    public static WIRED_TRADE_CANCELLED = 9333;
+    public static WIRED_TRADE_COMPLETED = 9334;
     public static ITEM_STACK_HELPER = 2816;
     public static ITEM_WALL = 1369;
     public static ITEM_WALL_ADD = 2187;
@@ -157,7 +170,7 @@ export class IncomingHeader
     public static PET_BREEDING = 1746;
     public static PET_CONFIRM_BREEDING_RESULT = 1625;
     public static PET_GO_TO_BREEDING_NEST_FAILURE = 2621;
-    public static PET_NEST_BREEDING_SUCCESS = 2527;
+    public static PET_NEST_BREEDING_SUCCESS = 1901;
     public static PET_CONFIRM_BREEDING_REQUEST = 634;
     public static PET_BREEDING_RESULT = 1553;
     public static RECYCLER_PRIZES = 3164;
@@ -202,6 +215,8 @@ export class IncomingHeader
     public static ROOM_SPECTATOR = 1033;
     public static ROOM_THICKNESS = 3547;
     public static ROOM_GET_FILTER_WORDS = 2937;
+    public static CUSTOM_FILTER_RESULT = 3883;
+    public static MODIFY_CUSTOM_FILTER_RESULT = 3333;
     public static ROOM_MESSAGE_NOTIFICATION = 1634;
     public static ROOM_POPULAR_TAGS_RESULT = 2012;
     public static INFO_FEED_ENABLE = 3284;
@@ -290,6 +305,17 @@ export class IncomingHeader
     public static WIRED_FURNI_RUNTIME_STATE = 5108;
     public static WIRED_FURNI_OPACITY = 5109;
     public static WIRED_FURNI_MOVE_STYLE = 5110;
+    public static WIRED_ARRAY_INSPECTION_DATA = 5111;
+    // AIR 13 wired leftovers. 420 (WiredClickUserResponse) and 2901 (WiredUserVariablesPage)
+    // are already GROUP_LIST / PET_INFO here, so those two take custom ids instead.
+    public static WIRED_ENVIRONMENT = 347;
+    public static WIRED_CLICK_SETTINGS = 2288;
+    public static WIRED_LOG_PAGE = 918;
+    public static WIRED_ALL_VARIABLES_HASH = 1646;
+    public static WIRED_ALL_VARIABLES_DIFF = 2498;
+    public static WIRED_CLICK_USER_RESPONSE = 9460;
+    public static WIRED_VARIABLE_HOLDERS_PAGE = 9461;
+    public static WIRED_VARIABLE_HOLDERS = 9462;
     public static WIRED_OPEN = 1830;
     public static WIRED_REWARD = 178;
     public static WIRED_SAVE = 1155;
@@ -338,6 +364,17 @@ export class IncomingHeader
     public static MARKETPLACE_ITEM_POSTED = 1359;
     public static MARKETPLACE_ITEMS_SEARCHED = 680;
     public static MARKETPLACE_AFTER_ORDER_STATUS = 2032;
+    // AIR 13 marketplace batch results: 1949 MarketPlaceCancelAllResult, 175 MarketPlaceClearOwnHistoryResult.
+    public static MARKETPLACE_CANCEL_ALL_RESULT = 1949;
+    public static MARKETPLACE_CLEAR_OWN_HISTORY_RESULT = 175;
+    // AIR 13 catalog: 933 LtdRaffleEntered, 2316 LtdRaffleResult.
+    public static CATALOG_LTD_RAFFLE_ENTERED = 933;
+    public static CATALOG_LTD_RAFFLE_RESULT = 2316;
+    // AIR 13 purchasable chat bubble styles: 946 the owned list, 2580 one style added/removed.
+    public static PURCHASABLE_CHAT_STYLES = 946;
+    public static CHAT_STYLE_NOTIFICATION = 2580;
+    // AIR 13 help: 2981 the reports this player filed (MyReportStatus window).
+    public static MY_REPORTS_STATUS = 2981;
     public static CATALOG_RECEIVE_PET_BREEDS = 3331;
     public static CATALOG_APPROVE_NAME_RESULT = 1503;
     public static OBJECTS_DATA_UPDATE = 1453;
@@ -355,6 +392,19 @@ export class IncomingHeader
     public static SEASONAL_QUESTS = 1122;
     public static QUESTS = 3625;
     public static QUEST = 230;
+    // AIR 13 daily tasks and reward track (server -> client); 9450-9452 replace the colliding official 2392/596/2142
+    public static ACTIVE_DAILY_TASKS = 2900;
+    public static DAILY_TASKS_ADDED = 670;
+    public static DAILY_TASK_UPDATED = 9450;
+    public static REWARD_TRACKS = 2327;
+    public static REWARD_TRACK_CLAIM_RESULT = 9451;
+    public static REWARD_TRACK_PROGRESS = 9452;
+    public static REWARD_TRACK_PREMIUM_PURCHASE_RESULT = 2248;
+    // Reward track staff editor (custom, 10100-10199).
+    public static REWARD_TRACK_ADMIN_DATA = 10100;
+    public static REWARD_TRACK_ADMIN_RESULT = 10105;
+    public static REWARD_TRACK_FURNI_SEARCH_RESULT = 10107;
+    public static REWARD_TRACK_TEXTS = 10109;
     public static BONUS_RARE_INFO = 1533;
     public static CRAFTABLE_PRODUCTS = 1000;
     public static CRAFTING_RECIPE = 2774;
@@ -412,6 +462,7 @@ export class IncomingHeader
     public static COMPETITION_SECONDS_UNTIL = 3926;
     public static BADGE_POINT_LIMITS = 2501;
     public static BADGE_REQUEST_FULFILLED = 2998;
+    public static BADGE_INFO = 3228;
     public static HELPER_TALENT_TRACK = 3406;
     public static TALENT_TRACK_LEVEL = 1203;
     public static TALENT_TRACK_LEVEL_UP = 638;
@@ -495,18 +546,22 @@ export class IncomingHeader
     public static WEEKLY_COMPETITIVE_FRIENDS_LEADERBOARD = 3560;
     public static WEEKLY_GAME2_FRIENDS_LEADERBOARD = 2270;
     public static WEEKLY_GAME2_LEADERBOARD = 2196;
+    public static GAME2_FRIENDS_LEADERBOARD = 47;
+    public static GAME2_TOTAL_LEADERBOARD = 2594;
+    public static GAME2_TOTAL_GROUP_LEADERBOARD = 1769;
+    public static GAME2_WEEKLY_GROUP_LEADERBOARD = 2956;
     public static RENTABLE_FURNI_RENT_OR_BUYOUT_OFFER = 35;
     public static HANDSHAKE_IDENTITY_ACCOUNT = 3523;
-	
-	// Furni Editor
-	public static FURNI_EDITOR_SEARCH_RESULT = 10040;
-	public static FURNI_EDITOR_DETAIL_RESULT = 10041;
-	public static FURNI_EDITOR_INTERACTIONS_RESULT = 10043;
-	public static FURNI_EDITOR_RESULT = 10044;
-	public static FURNITURE_DATA_RELOAD = 10047;
-	public static FURNI_EDITOR_IMPORT_TEXT_RESULT = 10049;
 
-	// Catalog Admin
+    // Furni Editor
+    public static FURNI_EDITOR_SEARCH_RESULT = 10040;
+    public static FURNI_EDITOR_DETAIL_RESULT = 10041;
+    public static FURNI_EDITOR_INTERACTIONS_RESULT = 10043;
+    public static FURNI_EDITOR_RESULT = 10044;
+    public static FURNITURE_DATA_RELOAD = 10047;
+    public static FURNI_EDITOR_IMPORT_TEXT_RESULT = 10049;
+
+    // Catalog Admin
     public static CATALOG_ADMIN_RESULT = 10059;
     public static CATALOG_ADMIN_OFFER_DETAILS = 10062;
     public static CATALOG_ADMIN_PAGE_DETAILS = 10063;
@@ -555,6 +610,7 @@ export class IncomingHeader
     public static SOUNDBOARD_PLAY = 9406;
     public static EARNINGS_CENTER = 9407;
     public static EARNINGS_CLAIM_RESULT = 9408;
+    public static INCOME_REWARD_NOTIFICATION = 1753;
     public static TRAX_EDITOR_SONGS = 9430;
     public static TRAX_EDITOR_ERROR = 9431;
     public static SOUNDBOARD_PLAY_DENIED = 9440;
@@ -590,7 +646,7 @@ export class IncomingHeader
     public static HOTEL_VIEW_LANDING = 9409;
     // Room unit habbicon broadcast (server -> client). 9410 to match emulator
     // RoomUserHabbiconComposer; 6011 is reserved by SnowWar SAVE_EDITOR.
-    public static UNIT_HABBICON = 9410;
+    public static ROOM_USE_HABBICON = 9410;
 
     // Room unit sticker broadcast (emulator -> client)
     public static UNIT_STICKER = 9419;
@@ -599,4 +655,36 @@ export class IncomingHeader
 
     // Sanction bot moderation controls
 
+
+
+    // Upstream Octane protocol headers
+    public static CONFIGURATION_ITEM_STATES = 1508;
+    public static DISCORD_PREFERENCES = 9472;
+    public static FURNI_LIST_REMOVE_MULTIPLE = 2813;
+    public static HABBICON_INFO = 9463;
+    public static HABBICON_SHOP_DATA = 9467;
+    public static HOT_LOOKS = 9360;
+    public static ITEMS_STATE_UPDATE = 3697;
+    public static ITEM_REMOVE_MULTIPLE = 2204;
+    public static OBJECT_REMOVE_CONFIRM = 3488;
+    public static OBJECT_REMOVE_MULTIPLE = 1451;
+    public static OFFICIAL_ROOMS = 438;
+    public static PET_RESPECT_FAILED = 9470;
+    public static SELF_DONATION_RESULT = 2920;
+    public static SPECIAL_ROOM_EVENT = 2163;
+    public static SPECIAL_SYSTEM_CHAT = 1971;
+    public static TREASURE_HUNT_FAIL = 2383;
+    public static TREASURE_HUNT_FIRST_WINNER = 9485;
+    public static TREASURE_HUNT_UPDATE = 3368;
+    public static USER_BAN_INFO = 9471;
+    public static USER_BLOCK_LIST = 2649;
+    public static USER_BLOCK_RESULT = 366;
+    public static USER_HABBICONS = 9465;
+    public static USER_HABBICON_STATUS_CHANGED = 9466;
+    public static WIRED_VARIABLE_FX_CONFIGS = 9473;
+    public static WIRED_VARIABLE_FX_CONFIGS_REMOVED = 9474;
+    public static WIRED_VARIABLE_FX_STATUS = 9475;
+    public static WIRED_VARIABLE_FX_STATUS_REMOVED = 9476;
+    public static WIRED_WEB_API_KEY_RESULT = 59;
+    public static YOU_ARE_NOT_SPECTATOR = 3242;
 }

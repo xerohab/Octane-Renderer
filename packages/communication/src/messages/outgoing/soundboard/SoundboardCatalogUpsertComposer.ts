@@ -1,4 +1,4 @@
-import { IMessageComposer } from '@nitrots/api';
+import { IMessageComposer } from '@octane/api';
 
 type SoundboardCatalogUpsertData = [ number, string, string, number, boolean, string ];
 
@@ -17,7 +17,13 @@ export class SoundboardCatalogUpsertComposer implements IMessageComposer<Soundbo
         this._data = [ id, name, url, minRank, enabled, classname ];
     }
 
-    public getMessageArray(): SoundboardCatalogUpsertData { return this._data; }
+    public getMessageArray(): SoundboardCatalogUpsertData
+    {
+        return this._data;
+    }
 
-    public dispose(): void { return; }
+    public dispose(): void
+    {
+        return;
+    }
 }

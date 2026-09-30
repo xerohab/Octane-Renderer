@@ -1,4 +1,4 @@
-import { RoomObjectVariable } from '@nitrots/api';
+import { RoomObjectVariable } from '@octane/api';
 import { FurnitureAnimatedVisualization } from '../furniture';
 
 export class TileCursorVisualization extends FurnitureAnimatedVisualization
@@ -10,6 +10,11 @@ export class TileCursorVisualization extends FurnitureAnimatedVisualization
         super();
 
         this._tileHeight = 0;
+    }
+
+    protected get pushesWindowReflection(): boolean
+    {
+        return false;
     }
 
     protected getLayerYOffset(scale: number, direction: number, layerId: number): number

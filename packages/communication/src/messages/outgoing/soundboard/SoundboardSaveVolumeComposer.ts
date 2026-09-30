@@ -1,4 +1,4 @@
-import { IMessageComposer } from '@nitrots/api';
+import { IMessageComposer } from '@octane/api';
 
 export class SoundboardSaveVolumeComposer implements IMessageComposer<[ number ]>
 {
@@ -9,7 +9,13 @@ export class SoundboardSaveVolumeComposer implements IMessageComposer<[ number ]
         this._data = [ Math.max(0, Math.min(100, Math.round(volume))) ];
     }
 
-    public getMessageArray(): [ number ] { return this._data; }
+    public getMessageArray(): [ number ]
+    {
+        return this._data;
+    }
 
-    public dispose(): void { return; }
+    public dispose(): void
+    {
+        return;
+    }
 }

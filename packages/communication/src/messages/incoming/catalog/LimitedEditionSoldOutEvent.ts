@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { LimitedEditionSoldOutParser } from '../../parser';
 
 export class LimitedEditionSoldOutEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class LimitedEditionSoldOutEvent extends MessageEvent implements IMessage
 
     public getParser(): LimitedEditionSoldOutParser
     {
-        return this.parser as LimitedEditionSoldOutParser;
+        return this.parser;
     }
 }

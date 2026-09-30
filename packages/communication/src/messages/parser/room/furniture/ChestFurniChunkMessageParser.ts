@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 import { ChestFurniStoredItemParser, IChestFurniStoredItem } from './ChestFurniStoredItemParser';
 
 /** Furni-chest storage chunk (official Sebahew wire shape, header 9322). */
@@ -36,8 +36,20 @@ export class ChestFurniChunkMessageParser implements IMessageParser
         return true;
     }
 
-    public get chestId(): number { return this._chestId; }
-    public get totalFragments(): number { return this._totalFragments; }
-    public get fragmentNo(): number { return this._fragmentNo; }
-    public get items(): IChestFurniStoredItem[] { return this._items; }
+    public get chestId(): number
+    {
+        return this._chestId;
+    }
+    public get totalFragments(): number
+    {
+        return this._totalFragments;
+    }
+    public get fragmentNo(): number
+    {
+        return this._fragmentNo;
+    }
+    public get items(): IChestFurniStoredItem[]
+    {
+        return this._items;
+    }
 }

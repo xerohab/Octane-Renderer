@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { YouAreSpectatorMessageParser } from '../../../parser';
 
 export class YouAreSpectatorMessageEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class YouAreSpectatorMessageEvent extends MessageEvent implements IMessag
 
     public getParser(): YouAreSpectatorMessageParser
     {
-        return this.parser as YouAreSpectatorMessageParser;
+        return this.parser;
     }
 }

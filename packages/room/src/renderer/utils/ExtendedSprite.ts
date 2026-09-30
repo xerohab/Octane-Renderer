@@ -1,11 +1,13 @@
-import { AlphaTolerance } from '@nitrots/api';
-import { GetRenderer, TextureUtils } from '@nitrots/utils';
-import { GlRenderTarget, Point, RendererType, Sprite, Texture, TextureSource, WebGLRenderer, WebGPURenderer } from 'pixi.js';
+import { AlphaTolerance } from '@octane/api';
+import { GetRenderer, TextureUtils } from '@octane/utils';
+import { DestroyOptions, Filter, Point, Sprite, Texture, TextureSource, WebGLRenderer, WebGPURenderer } from 'pixi.js';
 
 const BYTES_PER_PIXEL = 4;
 
 export class ExtendedSprite extends Sprite
 {
+    private static SCRATCH_POINT: Point = new Point();
+
     private _offsetX: number = 0;
     private _offsetY: number = 0;
     private _tag: string = '';
@@ -16,6 +18,12 @@ export class ExtendedSprite extends Sprite
 
     private _updateId1: number = -1;
     private _updateId2: number = -1;
+    private _filterSource: Filter[] = null;
+
+    constructor(options?: ConstructorParameters<typeof Sprite>[0])
+    {
+        super(options);
+    }
 
     public needsUpdate(updateId1: number, updateId2: number): boolean
     {
@@ -27,36 +35,81 @@ export class ExtendedSprite extends Sprite
         return true;
     }
 
+    // Pixi copies and freezes every array handed to `filters`, so the reference a room
+    // sprite gave us is remembered here to skip the copy when it has not changed.
+    public setFilters(filters: Filter[]): void
+    {
+        if(filters === this._filterSource) return;
+
+        this._filterSource = filters;
+        this.filters = filters;
+    }
+
     public setTexture(texture: Texture): void
     {
-        if(!texture) texture = Texture.EMPTY;
+        if(!texture || texture.destroyed || !texture.source) texture = Texture.EMPTY;
 
-        if(texture === this.texture) return;
-
-        if(texture === Texture.EMPTY)
+        if(texture !== this.texture)
         {
-            this._updateId1 = -1;
-            this._updateId2 = -1;
-        }
+            if(texture === Texture.EMPTY)
+            {
+                this._updateId1 = -1;
+                this._updateId2 = -1;
+            }
 
-        this.texture = texture;
+            this.texture = texture;
+        }
+    }
+
+    // A pooled or asset texture can be destroyed while this sprite still sits in the
+    // display list (TexturePool overflow, RoomPlane / AvatarImage disposal). Pixi would
+    // then batch a texture without a source, so drop it here, in the same call that
+    // destroys it, and let the next render pass pick up whatever the room sprite holds.
+    public override get texture(): Texture
+    {
+        return super.texture;
+    }
+
+    public override set texture(texture: Texture)
+    {
+        const previous = super.texture;
+
+        if(previous && (previous !== texture)) previous.off('destroy', this.onTextureDestroyed, this);
+
+        super.texture = texture;
+
+        const current = super.texture;
+
+        if(current && (current !== previous) && (current !== Texture.EMPTY)) current.on('destroy', this.onTextureDestroyed, this);
+    }
+
+    private onTextureDestroyed(): void
+    {
+        this.setTexture(null);
+    }
+
+    public override destroy(options?: DestroyOptions): void
+    {
+        super.texture?.off('destroy', this.onTextureDestroyed, this);
+
+        super.destroy(options);
     }
 
     public containsPoint(point: Point): boolean
     {
         if(!point || (this.alphaTolerance > 255) || !this.texture || (this.texture === Texture.EMPTY)) return false;
 
-        point = new Point((point.x * this.scale.x), (point.y * this.scale.y));
+        point = ExtendedSprite.SCRATCH_POINT.set((point.x * this.scale.x), (point.y * this.scale.y));
 
         if(!super.containsPoint(point)) return false;
 
         const texture = this.texture;
         const textureSource = this.texture.source;
 
-        //@ts-ignore
         if((!textureSource || !textureSource.hitMap) && !ExtendedSprite.generateHitMapForTextureSource(textureSource)) return false;
 
-        //@ts-ignore
+        if(textureSource.hitMapDirty && ((Date.now() - (textureSource.hitMapTime ?? 0)) > 100)) ExtendedSprite.generateHitMapForTextureSource(textureSource);
+
         const hitMap = (textureSource.hitMap as Uint8Array);
 
         if(!hitMap) return false;
@@ -93,13 +146,13 @@ export class ExtendedSprite extends Sprite
             pixels = TextureUtils.getPixels(new Texture(textureSource))?.pixels ?? null;
         }
 
-        else if((renderer.type as RendererType) === RendererType.WEBGL)
+        else if(renderer instanceof WebGLRenderer)
         {
             pixels = new Uint8ClampedArray(BYTES_PER_PIXEL * width * height);
 
-            const webglRenderer = renderer as WebGLRenderer;
+            const webglRenderer = renderer;
             const renderTarget = webglRenderer.renderTarget.getRenderTarget(textureSource);
-            const glRenderTarget = webglRenderer.renderTarget.getGpuRenderTarget(renderTarget) as GlRenderTarget;
+            const glRenderTarget = webglRenderer.renderTarget.getGpuRenderTarget(renderTarget);
 
             const gl = webglRenderer.gl;
 
@@ -118,8 +171,9 @@ export class ExtendedSprite extends Sprite
 
         if(!pixels) return false;
 
-        //@ts-ignore
         textureSource.hitMap = pixels;
+        textureSource.hitMapDirty = false;
+        textureSource.hitMapTime = Date.now();
 
         return true;
     }

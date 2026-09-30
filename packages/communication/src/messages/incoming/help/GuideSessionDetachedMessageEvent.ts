@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { GuideSessionDetachedMessageParser } from '../../parser';
 
 export class GuideSessionDetachedMessageEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class GuideSessionDetachedMessageEvent extends MessageEvent implements IM
 
     public getParser(): GuideSessionDetachedMessageParser
     {
-        return this.parser as GuideSessionDetachedMessageParser;
+        return this.parser;
     }
 }

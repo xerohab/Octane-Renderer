@@ -1,4 +1,4 @@
-import { IMessageComposer } from '@nitrots/api';
+import { IMessageComposer } from '@octane/api';
 
 export interface IWheelAdminPrizeEdit
 {
@@ -27,6 +27,12 @@ export class WheelAdminSavePrizesComposer implements IMessageComposer<(number | 
         this._data = data;
     }
 
-    public getMessageArray(): (number | string)[] { return this._data; }
-    public dispose(): void { return; }
+    public getMessageArray(): (number | string)[]
+    {
+        return this._data;
+    }
+    public dispose(): void
+    {
+        return;
+    }
 }

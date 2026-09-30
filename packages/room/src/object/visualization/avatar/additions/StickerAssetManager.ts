@@ -1,4 +1,4 @@
-import { GetConfiguration } from '@nitrots/configuration';
+import { GetConfiguration } from '@octane/configuration';
 import { Texture } from 'pixi.js';
 
 export interface StickerDefinition

@@ -1,6 +1,6 @@
-import { AlphaTolerance, AvatarAction, AvatarGuideStatus, AvatarSetType, IAdvancedMap, IAvatarEffectListener, IAvatarImage, IAvatarImageListener, IGraphicAsset, IObjectVisualizationData, IRoomGeometry, IRoomObject, IRoomObjectModel, RoomObjectSpriteType, RoomObjectVariable } from '@nitrots/api';
-import { GetAssetManager } from '@nitrots/assets';
-import { AdvancedMap, GetRenderer } from '@nitrots/utils';
+import { AlphaTolerance, AvatarAction, AvatarGuideStatus, AvatarSetType, IAdvancedMap, IAvatarEffectListener, IAvatarImage, IAvatarImageListener, IGraphicAsset, IObjectVisualizationData, IRoomGeometry, IRoomObject, IRoomObjectModel, RoomObjectSpriteType, RoomObjectVariable } from '@octane/api';
+import { GetAssetManager } from '@octane/assets';
+import { AdvancedMap, GetRenderer, Vector3d } from '@octane/utils';
 import { Container, RenderTexture, Sprite, Texture } from 'pixi.js';
 import { RoomObjectSpriteVisualization } from '../RoomObjectSpriteVisualization';
 import { RoomWindowReflectionState } from '../RoomWindowReflectionState';
@@ -54,6 +54,7 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
     private _verticalOffset: number;
     private _angle: number;
     private _headAngle: number;
+    private _angleCameraDirection: number;
     private _talk: boolean;
     private _expression: number;
     private _sleep: boolean;
@@ -85,9 +86,14 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
     private _needsUpdate: boolean;
     private _geometryUpdateCounter: number;
     private _reflectionVerticalOffset: number;
-    private _reflectionOppositeTexture: Texture;
-    private _reflectionOppositeDirection: number;
-    private _reflectionOppositeBaseTexture: Texture;
+    private _reflectionMirrorTextures: Map<number, RenderTexture>;
+    private _reflectionMirrors: Map<number, Texture>;
+
+    private _avatarTextureRenderVersion: number;
+    private _windowReflectionPushed: boolean;
+    private _lastReflectionPushedTexture: Texture;
+    private _lastReflectionPushedDirection: number;
+    private _lastReflectionPushedLocation: Vector3d;
 
     private _additions: Map<number, IAvatarAddition>;
 
@@ -115,6 +121,7 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
         this._verticalOffset = 0;
         this._angle = -1;
         this._headAngle = -1;
+        this._angleCameraDirection = NaN;
         this._talk = false;
         this._expression = 0;
         this._sleep = false;
@@ -144,9 +151,13 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
         this._needsUpdate = false;
         this._geometryUpdateCounter = -1;
         this._reflectionVerticalOffset = 0;
-        this._reflectionOppositeTexture = null;
-        this._reflectionOppositeDirection = -1;
-        this._reflectionOppositeBaseTexture = null;
+        this._reflectionMirrorTextures = new Map();
+        this._reflectionMirrors = new Map();
+        this._avatarTextureRenderVersion = 0;
+        this._windowReflectionPushed = false;
+        this._lastReflectionPushedTexture = null;
+        this._lastReflectionPushedDirection = -1;
+        this._lastReflectionPushedLocation = new Vector3d();
 
         this._additions = new Map();
     }
@@ -171,8 +182,8 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
         super.dispose();
 
         if(this._avatarImage) this._avatarImage.dispose();
-		
-		if(this._cachedAvatars)
+
+        if(this._cachedAvatars)
         {
             for(const avatar of this._cachedAvatars.getValues()) avatar && avatar.dispose();
             this._cachedAvatars.reset();
@@ -184,13 +195,16 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
             this._cachedAvatarEffects.reset();
         }
 
-        if(this._reflectionOppositeTexture)
-        {
-            this._reflectionOppositeTexture.destroy(true);
-            this._reflectionOppositeTexture = null;
-        }
+        this.destroyMirrorTextures();
 
-        if(this.object) RoomWindowReflectionState.removeAvatar(this.object.id);
+        if(this.object) RoomWindowReflectionState.removeAvatar(this.object.id, this.object.model?.getValue<string>(RoomObjectVariable.OBJECT_ROOM_ID));
+
+        if(this._additions)
+        {
+            for(const addition of this._additions.values()) addition?.dispose();
+
+            this._additions.clear();
+        }
 
         this._shadow = null;
         this._disposed = true;
@@ -306,7 +320,7 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
             }
             else
             {
-                this.updateWindowReflectionSource();
+                this.updateWindowReflectionSource(true);
 
                 return;
             }
@@ -319,11 +333,17 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
             if(sprite)
             {
                 const highlightEnabled = ((this.object.model.getValue<number>(RoomObjectVariable.FIGURE_HIGHLIGHT_ENABLE) === 1) && (this.object.model.getValue<number>(RoomObjectVariable.FIGURE_HIGHLIGHT) === 1));
+
+                this.renderMirrorTextures(highlightEnabled);
+
                 const avatarImage = this._avatarImage.processAsTexture(AvatarSetType.FULL, highlightEnabled);
+
+                if(!this._isAnimating && this._avatarImage.isAnimating()) this._isAnimating = true;
 
                 if(avatarImage)
                 {
                     sprite.texture = avatarImage;
+                    this._avatarTextureRenderVersion++;
 
                     if(highlightEnabled)
                     {
@@ -343,8 +363,6 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
 
                     if(this._isLaying)
                     {
-                        // Convert isometric ground-plane offsets to screen pixels
-                        // isoX moves along one diagonal, isoY along the other
                         sprite.offsetX += (this._layXOffset - this._layYOffset);
                         sprite.offsetY += Math.floor((this._layXOffset + this._layYOffset) / 2);
                     }
@@ -352,9 +370,6 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
 
                 if(this._isLaying)
                 {
-                    // Compensate for avatar Z elevation so it sorts near the bed's depth
-                    // layInside: avatar slightly behind bed (tucked in under blanket)
-                    // !layInside: avatar slightly in front of bed (on top)
                     const laySign = this._layInside ? AvatarVisualization.AVATAR_SPRITE_LAYING_DEPTH : -AvatarVisualization.AVATAR_SPRITE_LAYING_DEPTH;
                     sprite.relativeDepth = (laySign - this._layDepthOffset + canvasOffsets[2]);
                 }
@@ -547,9 +562,19 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
                 {
                     if(this._cachedAvatarEffects.length >= AvatarVisualization.MAX_EFFECT_CACHE)
                     {
-                        const cached = this._cachedAvatarEffects.remove(this._cachedAvatarEffects.getKey(0));
+                        for(let i = 0; i < this._cachedAvatarEffects.length; i++)
+                        {
+                            const key = this._cachedAvatarEffects.getKey(i);
+                            const candidate = this._cachedAvatarEffects.getValue(key);
 
-                        if(cached) cached.dispose();
+                            if(candidate === this._avatarImage) continue;
+
+                            this._cachedAvatarEffects.remove(key);
+
+                            if(candidate) candidate.dispose();
+
+                            break;
+                        }
                     }
 
                     this._cachedAvatarEffects.add(imageName, cachedImage);
@@ -566,6 +591,8 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
 
         let direction = (object.getDirection().x - geometry.direction.x);
         let headDirection = (this._headDirection - geometry.direction.x);
+
+        this._angleCameraDirection = geometry.direction.x;
 
         if(this._posture === 'float') headDirection = direction;
 
@@ -1038,14 +1065,11 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
         {
             this._isLaying = true;
 
-            // Format from server: "height;xOffset;yOffset" or just "height"
             const parts = this._postureParameter ? this._postureParameter.split(';') : [];
             const height = parts.length > 0 ? parseFloat(parts[0]) : 0;
 
             if(height < 0) this._layInside = true;
 
-            // Use the avatar's actual Z position for depth compensation
-            // This makes the renderer independent of what Z offset the emulator sends
             const avatarZ = this.object ? this.object.getLocation().z : 0;
             this._layDepthOffset = avatarZ * Math.sqrt(0.5);
 
@@ -1141,13 +1165,22 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
         this.clearAvatar();
     }
 
-    private cloneTexture(texture: Texture): Texture
+    private cloneTexture(texture: Texture, reuse: Texture = null): Texture
     {
         if(!texture) return null;
 
         const width = Math.max(1, Math.ceil(texture.width));
         const height = Math.max(1, Math.ceil(texture.height));
-        const target = RenderTexture.create({ width, height });
+
+        let target = reuse;
+
+        if(!(target instanceof RenderTexture) || target.destroyed || (target.width !== width) || (target.height !== height))
+        {
+            if(reuse && !reuse.destroyed) reuse.destroy(true);
+
+            target = RenderTexture.create({ width, height });
+        }
+
         const sprite = new Sprite(texture);
         const container = new Container();
 
@@ -1164,7 +1197,78 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
         return target;
     }
 
-    private updateWindowReflectionSource(): void
+    private destroyMirrorTextures(): void
+    {
+        for(const texture of this._reflectionMirrorTextures.values())
+        {
+            if(texture && !texture.destroyed) texture.destroy(true);
+        }
+
+        this._reflectionMirrorTextures.clear();
+        this._reflectionMirrors = new Map();
+    }
+
+    private renderMirrorTextures(highlightEnabled: boolean): void
+    {
+        if(!this.object || !this._avatarImage || (this._angle < 0) || !Number.isFinite(this._angleCameraDirection) || !RoomWindowReflectionState.hasZones) return;
+
+        const roomId = this.object.model?.getValue<string>(RoomObjectVariable.OBJECT_ROOM_ID);
+        const normals = RoomWindowReflectionState.getZoneNormalsNear(this.object.getLocation(), roomId, 0.8);
+
+        if(!normals.length)
+        {
+            if(this._reflectionMirrorTextures.size) this.destroyMirrorTextures();
+
+            return;
+        }
+
+        const normalize = (degrees: number) => (((degrees % 360) + 360) % 360);
+        const cameraDirection = this._angleCameraDirection;
+        const toImageAngle = (cameraRelativeDegrees: number) => normalize(cameraRelativeDegrees - (135 - 22.5));
+        const worldFacing = normalize(this._angle + cameraDirection);
+        const headDiffers = (Number.isFinite(this._headAngle) && (this._headAngle >= 0) && (this._headAngle !== this._angle));
+        const worldHead = normalize(this._headAngle + cameraDirection);
+        const keyDirection = this.object.getDirection().x;
+        const liveKey = RoomWindowReflectionState.reflectDirection(keyDirection, 0, 0);
+        const mirrors = new Map<number, Texture>();
+
+        for(const normal of normals)
+        {
+            const key = RoomWindowReflectionState.reflectDirection(keyDirection, normal.x, normal.y);
+
+            if((key === liveKey) || mirrors.has(key)) continue;
+
+            const renderWorld = RoomWindowReflectionState.reflectDirection(worldFacing, normal.x, normal.y);
+
+            this._avatarImage.setDirectionAngle(AvatarSetType.FULL, toImageAngle(normalize(renderWorld - cameraDirection)));
+
+            if(headDiffers)
+            {
+                const renderHead = RoomWindowReflectionState.reflectDirection(worldHead, normal.x, normal.y);
+
+                this._avatarImage.setDirectionAngle(AvatarSetType.HEAD, toImageAngle(normalize(renderHead - cameraDirection)));
+            }
+
+            const rendered = this._avatarImage.processAsTexture(AvatarSetType.FULL, highlightEnabled);
+
+            if(!rendered) continue;
+
+            const stored = this.cloneTexture(rendered, this._reflectionMirrorTextures.get(key) || null);
+
+            if(!stored) continue;
+
+            this._reflectionMirrorTextures.set(key, stored as RenderTexture);
+            mirrors.set(key, stored);
+        }
+
+        this._avatarImage.setDirectionAngle(AvatarSetType.FULL, toImageAngle(this._angle));
+
+        if(headDiffers) this._avatarImage.setDirectionAngle(AvatarSetType.HEAD, toImageAngle(this._headAngle));
+
+        this._reflectionMirrors = mirrors;
+    }
+
+    private updateWindowReflectionSource(skipIfUnchanged: boolean = false): void
     {
         if(!this.object) return;
 
@@ -1172,53 +1276,47 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
 
         if(sprite?.texture)
         {
-            const displayedDirection = this._avatarImage?.getDirection();
-            const directionOffset = this._avatarImage?.getDirectionOffset() ?? 0;
-            let oppositeTexture = sprite.texture;
+            const location = this.object.getLocation();
+            const direction = this.object.getDirection().x;
 
-            if((displayedDirection !== undefined) && this._avatarImage)
+            if(skipIfUnchanged && this._windowReflectionPushed)
             {
-                const rawCurrent = ((displayedDirection - directionOffset) % 8 + 8) % 8;
-                const rawOpposite = (rawCurrent + 4) % 8;
-                const displayedOpposite = (displayedDirection + 4) % 8;
-
-                if(displayedOpposite !== displayedDirection)
-                {
-                    if(this._reflectionOppositeTexture && (this._reflectionOppositeDirection === displayedDirection) && (this._reflectionOppositeBaseTexture === sprite.texture))
-                    {
-                        oppositeTexture = this._reflectionOppositeTexture;
-                    }
-                    else
-                    {
-                        const highlightEnabled = ((this.object.model.getValue<number>(RoomObjectVariable.FIGURE_HIGHLIGHT_ENABLE) === 1) && (this.object.model.getValue<number>(RoomObjectVariable.FIGURE_HIGHLIGHT) === 1));
-
-                        this._avatarImage.setDirection(AvatarSetType.FULL, rawOpposite);
-
-                        const renderedOpposite = (this._avatarImage.processAsTexture(AvatarSetType.FULL, highlightEnabled) || sprite.texture);
-
-                        if(this._reflectionOppositeTexture)
-                        {
-                            this._reflectionOppositeTexture.destroy(true);
-                            this._reflectionOppositeTexture = null;
-                        }
-
-                        this._reflectionOppositeTexture = this.cloneTexture(renderedOpposite);
-                        this._reflectionOppositeDirection = displayedDirection;
-                        this._reflectionOppositeBaseTexture = sprite.texture;
-                        oppositeTexture = (this._reflectionOppositeTexture || renderedOpposite);
-                        this._avatarImage.setDirection(AvatarSetType.FULL, rawCurrent);
-
-                        sprite.texture = (this._avatarImage.processAsTexture(AvatarSetType.FULL, highlightEnabled) || sprite.texture);
-                    }
-                }
+                if((sprite.texture === this._lastReflectionPushedTexture) &&
+                    (direction === this._lastReflectionPushedDirection) &&
+                    (location.x === this._lastReflectionPushedLocation.x) &&
+                    (location.y === this._lastReflectionPushedLocation.y) &&
+                    (location.z === this._lastReflectionPushedLocation.z)) return;
             }
 
-            RoomWindowReflectionState.setAvatar(this.object.id, sprite.texture, this.object.getLocation(), this._reflectionVerticalOffset, this.object.getDirection().x, oppositeTexture);
+            const roomId = this.object.model?.getValue<string>(RoomObjectVariable.OBJECT_ROOM_ID);
+
+            if(!RoomWindowReflectionState.hasZones || !RoomWindowReflectionState.isNearAnyZone(location, roomId))
+            {
+                if(this._windowReflectionPushed)
+                {
+                    RoomWindowReflectionState.removeAvatar(this.object.id, roomId);
+
+                    this._windowReflectionPushed = false;
+                    this._lastReflectionPushedTexture = null;
+                }
+
+                return;
+            }
+
+            RoomWindowReflectionState.setAvatar(this.object.id, sprite.texture, this._reflectionMirrors, direction, location, this._reflectionVerticalOffset, roomId);
+
+            this._windowReflectionPushed = true;
+            this._lastReflectionPushedTexture = sprite.texture;
+            this._lastReflectionPushedDirection = direction;
+            this._lastReflectionPushedLocation.assign(location);
 
             return;
         }
 
-        RoomWindowReflectionState.removeAvatar(this.object.id);
+        RoomWindowReflectionState.removeAvatar(this.object.id, this.object.model?.getValue<string>(RoomObjectVariable.OBJECT_ROOM_ID));
+
+        this._windowReflectionPushed = false;
+        this._lastReflectionPushedTexture = null;
     }
 
     private clearAvatar(): void
@@ -1239,18 +1337,16 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
         this._cachedAvatars.reset();
         this._cachedAvatarEffects.reset();
 
-        if(this._reflectionOppositeTexture)
-        {
-            this._reflectionOppositeTexture.destroy(true);
-            this._reflectionOppositeTexture = null;
-        }
+        this.destroyMirrorTextures();
 
-        this._reflectionOppositeDirection = -1;
-        this._reflectionOppositeBaseTexture = null;
 
         this._avatarImage = null;
 
-        if(this.object) RoomWindowReflectionState.removeAvatar(this.object.id);
+        if(this.object) RoomWindowReflectionState.removeAvatar(this.object.id, this.object.model?.getValue<string>(RoomObjectVariable.OBJECT_ROOM_ID));
+
+        this._windowReflectionPushed = false;
+        this._lastReflectionPushedTexture = null;
+        this._lastReflectionPushedDirection = -1;
     }
 
     private getAddition(id: number): IAvatarAddition

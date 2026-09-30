@@ -1,5 +1,5 @@
-﻿import { IAssetPlaneMaskData, IAssetPlaneTextureBitmap, IGraphicAssetCollection, IVector3D } from '@nitrots/api';
-import { GetRenderer } from '@nitrots/utils';
+﻿import { IAssetPlaneMaskData, IAssetPlaneTextureBitmap, IGraphicAssetCollection, IVector3D } from '@octane/api';
+import { GetRenderer } from '@octane/utils';
 import { Container, Matrix, Point, Sprite, Texture } from 'pixi.js';
 import { PlaneMask } from './PlaneMask';
 import { PlaneMaskVisualization } from './PlaneMaskVisualization';
@@ -244,12 +244,16 @@ export class PlaneMaskManager
         matrix.scale(xScale, ySkew);
         matrix.translate(tx, ty);
 
+        const sprite = new Sprite(texture);
+
         GetRenderer().render({
             target: targetTexture,
-            container: new Sprite(texture),
+            container: sprite,
             clear: false,
             transform: matrix
         });
+
+        sprite.destroy();
 
         return true;
     }

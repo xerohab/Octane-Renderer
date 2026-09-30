@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { CallForHelpPendingCallsDeletedMessageParser } from '../../parser';
 
 export class CallForHelpPendingCallsDeletedMessageEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class CallForHelpPendingCallsDeletedMessageEvent extends MessageEvent imp
 
     public getParser(): CallForHelpPendingCallsDeletedMessageParser
     {
-        return this.parser as CallForHelpPendingCallsDeletedMessageParser;
+        return this.parser;
     }
 }

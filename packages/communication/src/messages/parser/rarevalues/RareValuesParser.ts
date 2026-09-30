@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 
 export interface IRareValue
 {
@@ -37,5 +37,8 @@ export class RareValuesParser implements IMessageParser
         return true;
     }
 
-    public get values(): Map<number, IRareValue> { return this._values; }
+    public get values(): Map<number, IRareValue>
+    {
+        return this._values;
+    }
 }

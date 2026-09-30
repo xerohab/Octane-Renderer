@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { GiftReceiverNotFoundParser } from '../../parser';
 
 export class GiftReceiverNotFoundEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class GiftReceiverNotFoundEvent extends MessageEvent implements IMessageE
 
     public getParser(): GiftReceiverNotFoundParser
     {
-        return this.parser as GiftReceiverNotFoundParser;
+        return this.parser;
     }
 }

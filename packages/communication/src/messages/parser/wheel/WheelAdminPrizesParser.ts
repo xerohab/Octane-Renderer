@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 
 export interface IWheelAdminPrize
 {
@@ -45,5 +45,8 @@ export class WheelAdminPrizesParser implements IMessageParser
         return true;
     }
 
-    public get prizes(): IWheelAdminPrize[] { return this._prizes; }
+    public get prizes(): IWheelAdminPrize[]
+    {
+        return this._prizes;
+    }
 }

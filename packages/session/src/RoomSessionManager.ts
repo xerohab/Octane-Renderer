@@ -1,7 +1,7 @@
-import { IRoomHandlerListener, IRoomSession, IRoomSessionManager, IRoomSessionSnapshot } from '@nitrots/api';
-import { GetCommunication, RoomEnterComposer, RoomUnitWalkComposer } from '@nitrots/communication';
-import { GetEventDispatcher, NitroEvent, NitroEventType, RoomSessionEvent, SocketReauthenticatedEvent } from '@nitrots/events';
-import { NitroLogger } from '@nitrots/utils';
+import { IRoomHandlerListener, IRoomSession, IRoomSessionManager, IRoomSessionSnapshot } from '@octane/api';
+import { GetCommunication, RoomEnterComposer, RoomUnitWalkComposer } from '@octane/communication';
+import { GetEventDispatcher, OctaneEvent, OctaneEventType, RoomSessionEvent, SocketReauthenticatedEvent } from '@octane/events';
+import { OctaneLogger } from '@octane/utils';
 import { RoomSession } from './RoomSession';
 import { BaseHandler, GenericErrorHandler, PetPackageHandler, PollHandler, RoomChatHandler, RoomDataHandler, RoomDimmerPresetsHandler, RoomPermissionsHandler, RoomPresentHandler, RoomSessionHandler, RoomUsersHandler, WordQuizHandler } from './handler';
 import { shouldAttemptRoomReEntry } from './reconnectRoomPolicy';
@@ -33,7 +33,7 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
     {
         this._activeRoomSessionSnapshot = null;
 
-        GetEventDispatcher().dispatchEvent(new NitroEvent(NitroEventType.ROOM_SESSION_UPDATED));
+        GetEventDispatcher().dispatchEvent(new OctaneEvent(OctaneEventType.ROOM_SESSION_UPDATED));
     }
 
     public getActiveRoomSessionSnapshot(): Readonly<IRoomSessionSnapshot> | null
@@ -88,7 +88,8 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
 
             this._isReconnecting = true;
         }
-        catch(e){}
+        catch (e)
+        {}
     }
 
     private createHandlers(): void
@@ -114,7 +115,7 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
 
     private setupReconnectListener(): void
     {
-        GetEventDispatcher().addEventListener(NitroEventType.SOCKET_RECONNECTING, () =>
+        GetEventDispatcher().addEventListener(OctaneEventType.SOCKET_RECONNECTING, () =>
         {
             this.cancelRoomIdClear();
             if(this._lastRoomId > 0)
@@ -124,14 +125,14 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
             this._isReconnecting = true;
         });
 
-        GetEventDispatcher().addEventListener(NitroEventType.SOCKET_RECONNECTED, () =>
+        GetEventDispatcher().addEventListener(OctaneEventType.SOCKET_RECONNECTED, () =>
         {
             this.clearGuardTimer();
 
-            if(shouldAttemptRoomReEntry(NitroEventType.SOCKET_RECONNECTED)) this.attemptRoomReEntry();
+            if(shouldAttemptRoomReEntry(OctaneEventType.SOCKET_RECONNECTED)) this.attemptRoomReEntry();
         });
 
-        GetEventDispatcher().addEventListener<SocketReauthenticatedEvent>(NitroEventType.SOCKET_REAUTHENTICATED, event =>
+        GetEventDispatcher().addEventListener<SocketReauthenticatedEvent>(OctaneEventType.SOCKET_REAUTHENTICATED, event =>
         {
             this.snapshotSavedPosition();
             this.clearGuardTimer();
@@ -148,9 +149,9 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
             }
         });
 
-        GetEventDispatcher().addEventListener(NitroEventType.SOCKET_RECONNECT_FAILED, () =>
+        GetEventDispatcher().addEventListener(OctaneEventType.SOCKET_RECONNECT_FAILED, () =>
         {
-            NitroLogger.log('[RoomSessionManager] SOCKET_RECONNECT_FAILED - clearing state');
+            OctaneLogger.log('[RoomSessionManager] SOCKET_RECONNECT_FAILED - clearing state');
             this.clearGuardTimer();
             this._isReconnecting = false;
             this._lastRoomId = -1;
@@ -159,7 +160,7 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
             this.clearPersistedPosition();
         });
 
-        GetEventDispatcher().addEventListener(NitroEventType.SOCKET_CLOSED, () =>
+        GetEventDispatcher().addEventListener(OctaneEventType.SOCKET_CLOSED, () =>
         {
             this.clearGuardTimer();
             this._isReconnecting = false;
@@ -278,10 +279,14 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
                     spawnX = parseInt(posX, 10);
                     spawnY = parseInt(posY, 10);
 
-                    if(isNaN(spawnX) || isNaN(spawnY)) { spawnX = -1; spawnY = -1; }
+                    if(isNaN(spawnX) || isNaN(spawnY))
+                    {
+                        spawnX = -1; spawnY = -1;
+                    }
                 }
             }
-            catch(e) {}
+            catch (e)
+            {}
 
             this._isReconnecting = true;
             this.createSession(roomId, password, spawnX, spawnY);
@@ -298,7 +303,7 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
 
             return true;
         }
-        catch(e)
+        catch (e)
         {
             return false;
         }
@@ -326,7 +331,8 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
                 this.clearPersistedRoom();
             }
         }
-        catch(e) {}
+        catch (e)
+        {}
     }
 
     private clearPersistedRoom(): void
@@ -336,7 +342,8 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
             sessionStorage.removeItem(STORAGE_KEY_ROOM_ID);
             sessionStorage.removeItem(STORAGE_KEY_ROOM_PASSWORD);
         }
-        catch(e) {}
+        catch (e)
+        {}
     }
 
     private clearPersistedPosition(): void
@@ -346,7 +353,8 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
             sessionStorage.removeItem(STORAGE_KEY_POS_X);
             sessionStorage.removeItem(STORAGE_KEY_POS_Y);
         }
-        catch(e) {}
+        catch (e)
+        {}
     }
 
     private snapshotSavedPosition(): void
@@ -362,7 +370,7 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
             this._savedPosY = parseInt(posY, 10);
 
         }
-        catch(e)
+        catch (e)
         {
             this._savedPosX = -1;
             this._savedPosY = -1;
@@ -498,7 +506,7 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
 
                 if(this._isReconnecting)
                 {
-                      if(this._savedPosX >= 0 && this._savedPosY >= 0)
+                    if(this._savedPosX >= 0 && this._savedPosY >= 0)
                     {
                         GetCommunication().connection.send(new RoomUnitWalkComposer(this._savedPosX, this._savedPosY));
                         this._savedPosX = -1;
@@ -512,7 +520,7 @@ export class RoomSessionManager implements IRoomSessionManager, IRoomHandlerList
 
                         if(this._isReconnecting)
                         {
-                             this._isReconnecting = false;
+                            this._isReconnecting = false;
                         }
                     }, 3000);
                 }

@@ -1,4 +1,4 @@
-import { IMessageComposer } from '@nitrots/api';
+import { IMessageComposer } from '@octane/api';
 import { OutgoingHeader } from '../OutgoingHeader';
 
 export class CreateMessengerGroupComposer implements IMessageComposer<(string | number)[]>

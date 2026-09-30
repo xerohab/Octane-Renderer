@@ -1,9 +1,9 @@
-import type { FurnidataDeltaEntry } from '@nitrots/communication';
+import type { FurnidataDeltaEntry } from '@octane/communication';
 
 /**
  * Pure, testable furnidata-delta patcher. Mutates the FurnitureData objects in
  * the given maps (by id) and the localization keys, then dispatches the
- * `nitro-localization-updated` window event so subscribed React surfaces refresh.
+ * `octane-localization-updated` window event so subscribed React surfaces refresh.
  */
 export function applyFurnidataDeltaTo(
     entries: FurnidataDeltaEntry[],
@@ -20,14 +20,20 @@ export function applyFurnidataDeltaTo(
         if(e.type === 'I')
         {
             const wall = wallItems.get(e.id);
-            if(wall) { wall._localizedName = e.name; wall._description = e.description; }
+            if(wall)
+            {
+                wall._localizedName = e.name; wall._description = e.description;
+            }
             localization.setValue('wallItem.name.' + e.id, e.name);
             localization.setValue('wallItem.desc.' + e.id, e.description);
         }
         else
         {
             const floor = floorItems.get(e.id);
-            if(floor) { floor._localizedName = e.name; floor._description = e.description; }
+            if(floor)
+            {
+                floor._localizedName = e.name; floor._description = e.description;
+            }
             localization.setValue('roomItem.name.' + e.id, e.name);
             localization.setValue('roomItem.desc.' + e.id, e.description);
         }
@@ -36,8 +42,8 @@ export function applyFurnidataDeltaTo(
     if(win && typeof win.dispatchEvent === 'function')
     {
         const evt = (typeof CustomEvent !== 'undefined')
-            ? new CustomEvent('nitro-localization-updated')
-            : { type: 'nitro-localization-updated' } as any;
+            ? new CustomEvent('octane-localization-updated')
+            : { type: 'octane-localization-updated' } as any;
         win.dispatchEvent(evt);
     }
 }

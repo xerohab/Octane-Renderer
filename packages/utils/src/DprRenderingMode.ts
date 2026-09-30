@@ -8,9 +8,9 @@ export const GetDesiredResolution = (): number => Math.max(1, Number(window.devi
 
 export const StartDprRenderingModeWatcher = (): void =>
 {
-    if(typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    TextureSource.defaultOptions.scaleMode = GetDesiredScaleMode();
 
-    TextureSource.defaultOptions.scaleMode = 'nearest';
+    if(typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
 
     const watch = (): void =>
     {

@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { NavigatorOpenRoomCreatorParser } from '../../parser';
 
 export class NavigatorOpenRoomCreatorEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class NavigatorOpenRoomCreatorEvent extends MessageEvent implements IMess
 
     public getParser(): NavigatorOpenRoomCreatorParser
     {
-        return this.parser as NavigatorOpenRoomCreatorParser;
+        return this.parser;
     }
 }

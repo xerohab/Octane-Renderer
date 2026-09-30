@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { MiniMailNewMessageParser } from '../../parser';
 
 export class MiniMailNewMessageEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class MiniMailNewMessageEvent extends MessageEvent implements IMessageEve
 
     public getParser(): MiniMailNewMessageParser
     {
-        return this.parser as MiniMailNewMessageParser;
+        return this.parser;
     }
 }

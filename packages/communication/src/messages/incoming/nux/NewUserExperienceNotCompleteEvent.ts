@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { NewUserExperienceNotCompleteParser } from '../../parser/nux';
 
 export class NewUserExperienceNotCompleteEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class NewUserExperienceNotCompleteEvent extends MessageEvent implements I
 
     public getParser(): NewUserExperienceNotCompleteParser
     {
-        return this.parser as NewUserExperienceNotCompleteParser;
+        return this.parser;
     }
 }

@@ -1,5 +1,5 @@
-﻿import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+﻿import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { TradingOtherNotAllowedParser } from '../../../parser';
 
 export class TradingOtherNotAllowedEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class TradingOtherNotAllowedEvent extends MessageEvent implements IMessag
 
     public getParser(): TradingOtherNotAllowedParser
     {
-        return this.parser as TradingOtherNotAllowedParser;
+        return this.parser;
     }
 }

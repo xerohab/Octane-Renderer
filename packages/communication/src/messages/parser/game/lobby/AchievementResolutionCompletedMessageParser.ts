@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 
 export class AchievementResolutionCompletedMessageParser implements IMessageParser
 {
@@ -7,6 +7,9 @@ export class AchievementResolutionCompletedMessageParser implements IMessagePars
 
     public flush(): boolean
     {
+        this._stuffCode = '';
+        this._badgeCode = '';
+
         return true;
     }
 

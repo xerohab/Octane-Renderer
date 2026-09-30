@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { PollErrorParser } from '../../parser';
 
 export class PollErrorEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class PollErrorEvent extends MessageEvent implements IMessageEvent
 
     public getParser(): PollErrorParser
     {
-        return this.parser as PollErrorParser;
+        return this.parser;
     }
 }

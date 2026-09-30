@@ -1,13 +1,14 @@
-import { IFurnitureData, IGroupInformationManager, IMessageComposer, IMessageEvent, IProductData, ISessionDataManager, IUserDataSnapshot, NoobnessLevelEnum, SecurityLevel } from '@nitrots/api';
-import { AccountSafetyLockStatusChangeMessageEvent, AccountSafetyLockStatusChangeParser, AvailabilityStatusMessageEvent, ChangeUserNameResultMessageEvent, EmailStatusResultEvent, FigureUpdateEvent, FurnitureDataReloadEvent, GetCommunication, GetUserTagsComposer, InClientLinkEvent, MysteryBoxKeysEvent, NoobnessLevelMessageEvent, PetRespectComposer, PetScratchFailedMessageEvent, RoomReadyMessageEvent, RoomUnitChatComposer, UserInfoEvent, UserNameChangeMessageEvent, UserPermissionsEvent, UserRespectComposer, UserTagsMessageEvent } from '@nitrots/communication';
-import type { FurnidataDeltaEntry } from '@nitrots/communication';
+import { IFurnitureData, IGroupInformationManager, IMessageComposer, IMessageEvent, IProductData, ISessionDataManager, IUserDataSnapshot, NoobnessLevelEnum, SecurityLevel } from '@octane/api';
+import { AccountSafetyLockStatusChangeMessageEvent, AccountSafetyLockStatusChangeParser, AvailabilityStatusMessageEvent, PetRespectFailedEvent, ReplenishRespectComposer, UpdateUIFlagsComposer, ChangeUserNameResultMessageEvent, EmailStatusResultEvent, FigureUpdateEvent, FurnitureDataReloadEvent, GetCommunication, GetUserTagsComposer, InClientLinkEvent, MysteryBoxKeysEvent, NoobnessLevelMessageEvent, PetRespectComposer, PetScratchFailedMessageEvent, RoomReadyMessageEvent, RoomUnitChatComposer, UserInfoEvent, UserNameChangeMessageEvent, UserPermissionsEvent, UserRespectComposer, UserTagsMessageEvent } from '@octane/communication';
+import type { FurnidataDeltaEntry } from '@octane/communication';
 import { applyFurnidataDeltaTo } from './furniture/applyFurnidataDelta';
-import { GetConfiguration } from '@nitrots/configuration';
-import { GetLocalizationManager } from '@nitrots/localization';
-import { GetEventDispatcher, MysteryBoxKeysUpdateEvent, NitroEvent, NitroEventType, NitroSettingsEvent, SessionDataPreferencesEvent, UserNameUpdateEvent } from '@nitrots/events';
-import { CreateLinkEvent, HabboWebTools, parseConfigJsonFromResponse } from '@nitrots/utils';
+import { GetConfiguration } from '@octane/configuration';
+import { GetLocalizationManager } from '@octane/localization';
+import { GetEventDispatcher, MysteryBoxKeysUpdateEvent, OctaneEvent, OctaneEventType, OctaneSettingsEvent, SessionDataPreferencesEvent, UserNameUpdateEvent } from '@octane/events';
+import { CreateLinkEvent, HabboWebTools, parseConfigJsonFromResponse } from '@octane/utils';
 import { Texture } from 'pixi.js';
 import { GroupInformationManager } from './GroupInformationManager';
+import { BlockedUsersManager } from './BlockedUsersManager';
 import { IgnoredUsersManager } from './IgnoredUsersManager';
 import { BadgeImageManager } from './badge/BadgeImageManager';
 import { FurnitureDataLoader } from './furniture/FurnitureDataLoader';
@@ -16,7 +17,7 @@ import { ProductDataLoader } from './product/ProductDataLoader';
 export class SessionDataManager implements ISessionDataManager
 {
     private _messageEvents: IMessageEvent[] = [];
-    private _settingsEventCallback: (event: NitroSettingsEvent) => void = null;
+    private _settingsEventCallback: (event: OctaneSettingsEvent) => void = null;
     private _userId: number;
     private _name: string;
     private _figure: string;
@@ -25,10 +26,14 @@ export class SessionDataManager implements ISessionDataManager
     private _respectsReceived: number;
     private _respectsLeft: number;
     private _respectsPetLeft: number;
+    /** Official `respectReplenishesLeft` / `maxRespectPerDay` of the user object (2661). */
+    private _respectReplenishesLeft: number = 0;
+    private _maxRespectPerDay: number = 3;
     private _canChangeName: boolean;
     private _safetyLocked: boolean;
 
     private _ignoredUsersManager: IgnoredUsersManager = new IgnoredUsersManager();
+    private _blockedUsersManager: BlockedUsersManager = new BlockedUsersManager();
     private _groupInformationManager: IGroupInformationManager = new GroupInformationManager();
 
     private _clubLevel: number = 0;
@@ -73,14 +78,14 @@ export class SessionDataManager implements ISessionDataManager
     {
         this._userDataSnapshot = null;
 
-        GetEventDispatcher().dispatchEvent(new NitroEvent(NitroEventType.SESSION_DATA_UPDATED));
+        GetEventDispatcher().dispatchEvent(new OctaneEvent(OctaneEventType.SESSION_DATA_UPDATED));
     }
 
     private invalidatePermissionsSnapshot(): void
     {
         this._permissionsSnapshot = null;
 
-        GetEventDispatcher().dispatchEvent(new NitroEvent(NitroEventType.USER_PERMISSIONS_UPDATED));
+        GetEventDispatcher().dispatchEvent(new OctaneEvent(OctaneEventType.USER_PERMISSIONS_UPDATED));
     }
 
     /**
@@ -101,7 +106,7 @@ export class SessionDataManager implements ISessionDataManager
     {
         if(this._permissionsSnapshot) return this._permissionsSnapshot;
 
-        this._permissionsSnapshot = new Map(this._permissions) as ReadonlyMap<string, number>;
+        this._permissionsSnapshot = new Map(this._permissions);
 
         return this._permissionsSnapshot;
     }
@@ -119,6 +124,8 @@ export class SessionDataManager implements ISessionDataManager
             respectsReceived: this._respectsReceived,
             respectsLeft: this._respectsLeft,
             respectsPetLeft: this._respectsPetLeft,
+            respectReplenishesLeft: this._respectReplenishesLeft,
+            maxRespectPerDay: this._maxRespectPerDay,
             canChangeName: this._canChangeName,
             clubLevel: this._clubLevel,
             securityLevel: this._securityLevel,
@@ -129,7 +136,7 @@ export class SessionDataManager implements ISessionDataManager
             isSystemOpen: this._systemOpen,
             isSystemShutdown: this._systemShutdown,
             uiFlags: this._uiFlags,
-            tags: Object.freeze<string[]>([...this._tags]) as ReadonlyArray<string>,
+            tags: Object.freeze<string[]>([...this._tags]),
             rankId: this._rankId,
             rankName: this._rankName,
             rankBadge: this._rankBadge,
@@ -146,8 +153,9 @@ export class SessionDataManager implements ISessionDataManager
             this._furnitureData.init(),
             this._productData.init(),
             this._badgeImageManager.init(),
-            this._ignoredUsersManager.init(),
-            this._groupInformationManager.init()
+            Promise.resolve(this._ignoredUsersManager.init()),
+            Promise.resolve(this._blockedUsersManager.init()),
+            Promise.resolve(this._groupInformationManager.init())
         ]);
 
         // Store message event references for cleanup
@@ -165,6 +173,7 @@ export class SessionDataManager implements ISessionDataManager
             GetCommunication().registerMessageEvent(new UserPermissionsEvent(this.onUserPermissionsEvent.bind(this))),
             GetCommunication().registerMessageEvent(new AvailabilityStatusMessageEvent(this.onAvailabilityStatusMessageEvent.bind(this))),
             GetCommunication().registerMessageEvent(new PetScratchFailedMessageEvent(this.onPetRespectFailed.bind(this))),
+            GetCommunication().registerMessageEvent(new PetRespectFailedEvent(this.onPetRespectFailedByAge.bind(this))),
             GetCommunication().registerMessageEvent(new ChangeUserNameResultMessageEvent(this.onChangeNameUpdateEvent.bind(this))),
             GetCommunication().registerMessageEvent(new UserNameChangeMessageEvent(this.onUserNameChangeMessageEvent.bind(this))),
             GetCommunication().registerMessageEvent(new UserTagsMessageEvent(this.onUserTags.bind(this))),
@@ -177,13 +186,19 @@ export class SessionDataManager implements ISessionDataManager
             GetCommunication().registerMessageEvent(new FurnitureDataReloadEvent((event: FurnitureDataReloadEvent) =>
             {
                 const parser = event.getParser();
-                if(parser.mode === 1) { void this.applyFurnidataReloadHint(); }
-                else { this.applyFurnidataDelta(parser.entries); }
+                if(parser.mode === 1)
+                {
+                    void this.applyFurnidataReloadHint();
+                }
+                else
+                {
+                    this.applyFurnidataDelta(parser.entries);
+                }
             }))
         );
 
         // Store event dispatcher callback for cleanup
-        this._settingsEventCallback = (event: NitroSettingsEvent) =>
+        this._settingsEventCallback = (event: OctaneSettingsEvent) =>
         {
             this._isRoomCameraFollowDisabled = event.cameraFollow;
             this._uiFlags = event.flags;
@@ -193,11 +208,20 @@ export class SessionDataManager implements ISessionDataManager
             this.invalidateUserDataSnapshot();
         };
 
-        GetEventDispatcher().addEventListener<NitroSettingsEvent>(NitroSettingsEvent.SETTINGS_UPDATED, this._settingsEventCallback);
+        GetEventDispatcher().addEventListener<OctaneSettingsEvent>(OctaneSettingsEvent.SETTINGS_UPDATED, this._settingsEventCallback);
     }
 
     public dispose(): void
     {
+        if(this._respectTimer)
+        {
+            clearTimeout(this._respectTimer);
+
+            this._respectTimer = null;
+        }
+
+        this._pendingRespects = [];
+
         // Remove all message events
         for(const event of this._messageEvents)
         {
@@ -208,7 +232,7 @@ export class SessionDataManager implements ISessionDataManager
         // Remove event dispatcher listener
         if(this._settingsEventCallback)
         {
-            GetEventDispatcher().removeEventListener(NitroSettingsEvent.SETTINGS_UPDATED, this._settingsEventCallback);
+            GetEventDispatcher().removeEventListener(OctaneSettingsEvent.SETTINGS_UPDATED, this._settingsEventCallback);
             this._settingsEventCallback = null;
         }
     }
@@ -246,7 +270,7 @@ export class SessionDataManager implements ISessionDataManager
         // applyFurnidataDelta uses. SESSION_DATA_UPDATED only drives the userData
         // snapshot and, dispatched here without invalidateUserDataSnapshot(), was
         // a no-op (the snapshot ref never changed, so consumers bailed out).
-        if(added && added.length && (typeof window !== 'undefined')) window.dispatchEvent(new CustomEvent('nitro-localization-updated'));
+        if(added && added.length && (typeof window !== 'undefined')) window.dispatchEvent(new CustomEvent('octane-localization-updated'));
 
         return added;
     }
@@ -297,10 +321,14 @@ export class SessionDataManager implements ISessionDataManager
         this._respectsReceived = userInfo.respectsReceived;
         this._respectsLeft = userInfo.respectsRemaining;
         this._respectsPetLeft = userInfo.respectsPetRemaining;
+        this._respectReplenishesLeft = userInfo.respectReplenishesLeft;
+        this._maxRespectPerDay = userInfo.maxRespectPerDay;
         this._canChangeName = userInfo.canChangeName;
         this._safetyLocked = userInfo.safetyLocked;
 
         this._ignoredUsersManager.requestIgnoredUsers(userInfo.username);
+        // Official `BlockedUsersManager.initBlockList()`, sent once the session data is known.
+        this._blockedUsersManager.requestBlockedUsers();
 
         this.invalidateUserDataSnapshot();
     }
@@ -351,6 +379,20 @@ export class SessionDataManager implements ISessionDataManager
     }
 
     private onPetRespectFailed(event: PetScratchFailedMessageEvent): void
+    {
+        if(!event || !event.connection) return;
+
+        this._respectsPetLeft++;
+
+        this.invalidateUserDataSnapshot();
+    }
+
+    /**
+     * Official `SessionDataManager.onPetRespectFailed(class_1691)`: the scratch was refused
+     * because the account is too young, so the spent pet respect comes back. The alert itself
+     * is the client's job (`room.error.pets.respectfailed`).
+     */
+    private onPetRespectFailedByAge(event: PetRespectFailedEvent): void
     {
         if(!event || !event.connection) return;
 
@@ -547,7 +589,7 @@ export class SessionDataManager implements ISessionDataManager
 
         if(!override) return item;
 
-        const clonedItem = Object.assign(Object.create(Object.getPrototypeOf(item)), item) as any;
+        const clonedItem = Object.assign(Object.create(Object.getPrototypeOf(item)), item);
 
         if(override.name !== undefined) clonedItem._localizedName = override.name;
         if(override.description !== undefined) clonedItem._description = override.description;
@@ -578,13 +620,14 @@ export class SessionDataManager implements ISessionDataManager
 
     public applyFurnidataDelta(entries: FurnidataDeltaEntry[]): void
     {
-        applyFurnidataDeltaTo(entries, this._floorItems as any, this._wallItems as any, GetLocalizationManager(), (typeof window !== 'undefined') ? window : { dispatchEvent: () => {} } as any);
+        applyFurnidataDeltaTo(entries, this._floorItems as any, this._wallItems as any, GetLocalizationManager(), (typeof window !== 'undefined') ? window : { dispatchEvent: () =>
+        {} });
     }
 
     public async applyFurnidataReloadHint(): Promise<void>
     {
         await this._furnitureData.init();
-        if(typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('nitro-localization-updated'));
+        if(typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('octane-localization-updated'));
     }
 
     public getBadgeUrl(name: string): string
@@ -629,15 +672,61 @@ export class SessionDataManager implements ISessionDataManager
         return (this._securityLevel >= level);
     }
 
+    /** Matches the ratelimit on the server's RoomUserGiveRespectEvent. */
+    private static readonly RESPECT_MIN_INTERVAL: number = 250;
+
+    private _pendingRespects: number[] = [];
+    private _nextRespectAt: number = 0;
+    private _respectTimer: ReturnType<typeof setTimeout> = null;
+
+    /**
+     * The server drops a respect that arrives within its handler ratelimit and
+     * never runs the handler, so nothing is spent on its side. Decrementing
+     * locally on every click therefore made the counter drift: click three
+     * times quickly and the client showed three spent while only two were
+     * delivered.
+     *
+     * Reserve the point immediately — the UI must not offer more than we have —
+     * but pace the sends so every one of them is actually accepted.
+     */
     public giveRespect(userId: number): void
     {
         if((userId < 0) || (this._respectsLeft <= 0)) return;
 
-        this.send(new UserRespectComposer(userId));
-
         this._respectsLeft--;
 
         this.invalidateUserDataSnapshot();
+
+        this._pendingRespects.push(userId);
+
+        this.flushPendingRespects();
+    }
+
+    private flushPendingRespects(): void
+    {
+        if(this._respectTimer || !this._pendingRespects.length) return;
+
+        const wait = this._nextRespectAt - Date.now();
+
+        if(wait > 0)
+        {
+            this._respectTimer = setTimeout(() =>
+            {
+                this._respectTimer = null;
+
+                this.flushPendingRespects();
+            }, wait);
+
+            return;
+        }
+
+        const userId = this._pendingRespects.shift();
+
+        this.send(new UserRespectComposer(userId));
+
+        this._nextRespectAt = Date.now() + SessionDataManager.RESPECT_MIN_INTERVAL;
+
+        this.flushPendingRespects();
     }
 
     public givePetRespect(petId: number): void
@@ -647,6 +736,58 @@ export class SessionDataManager implements ISessionDataManager
         this.send(new PetRespectComposer(petId));
 
         this._respectsPetLeft--;
+
+        this.invalidateUserDataSnapshot();
+    }
+
+    /**
+     * Official `SessionDataManager.replenishRespect()`: buys the daily respects back and
+     * assumes success, so the counters move straight away.
+     */
+    public replenishRespect(): void
+    {
+        if(this._respectReplenishesLeft <= 0) return;
+
+        this.send(new ReplenishRespectComposer());
+
+        this._respectReplenishesLeft--;
+        this._respectsLeft = this._maxRespectPerDay;
+
+        this.invalidateUserDataSnapshot();
+    }
+
+    /** Official `SessionDataManager.setFriendBarState` -> `setUIFlag(1, state)`. */
+    public setFriendBarState(expanded: boolean): void
+    {
+        this.setUIFlag(1, expanded);
+    }
+
+    /** Official `SessionDataManager.setRoomToolsState` -> `setUIFlag(2, state)`. */
+    public setRoomToolsState(expanded: boolean): void
+    {
+        this.setUIFlag(2, expanded);
+    }
+
+    /**
+     * Official `SessionDataManager.setUIFlag`: nothing is sent when the bit already has the
+     * requested value, otherwise the whole flag word goes back to the server.
+     */
+    private setUIFlag(flag: number, enabled: boolean): void
+    {
+        if(enabled)
+        {
+            if(this._uiFlags & flag) return;
+
+            this._uiFlags |= flag;
+        }
+        else
+        {
+            if(!(this._uiFlags & flag)) return;
+
+            this._uiFlags &= ~flag;
+        }
+
+        this.send(new UpdateUIFlagsComposer(this._uiFlags));
 
         this.invalidateUserDataSnapshot();
     }
@@ -669,6 +810,22 @@ export class SessionDataManager implements ISessionDataManager
     public isUserIgnored(name: string): boolean
     {
         return this._ignoredUsersManager.isIgnored(name);
+    }
+
+    /** Official `SessionDataManager.blockUser` - the block list, keyed by user id. */
+    public blockUser(userId: number): void
+    {
+        this._blockedUsersManager.blockUser(userId);
+    }
+
+    public unblockUser(userId: number): void
+    {
+        this._blockedUsersManager.unblockUser(userId);
+    }
+
+    public isBlocked(userId: number): boolean
+    {
+        return this._blockedUsersManager.isBlocked(userId);
     }
 
     public getGroupBadge(groupId: number): string
@@ -711,6 +868,11 @@ export class SessionDataManager implements ISessionDataManager
         return this._ignoredUsersManager;
     }
 
+    public get blockedUsersManager(): BlockedUsersManager
+    {
+        return this._blockedUsersManager;
+    }
+
     public get groupInformationManager(): IGroupInformationManager
     {
         return this._groupInformationManager;
@@ -724,6 +886,16 @@ export class SessionDataManager implements ISessionDataManager
     public get respectsLeft(): number
     {
         return this._respectsLeft;
+    }
+
+    public get respectReplenishesLeft(): number
+    {
+        return this._respectReplenishesLeft;
+    }
+
+    public get maxRespectPerDay(): number
+    {
+        return this._maxRespectPerDay;
     }
 
     public get respectsPetLeft(): number

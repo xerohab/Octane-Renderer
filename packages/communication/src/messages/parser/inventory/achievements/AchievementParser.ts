@@ -1,4 +1,4 @@
-﻿import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+﻿import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 import { AchievementData } from './AchievementData';
 
 export class AchievementParser implements IMessageParser
@@ -17,6 +17,10 @@ export class AchievementParser implements IMessageParser
         if(!wrapper) return false;
 
         this._achievement = new AchievementData(wrapper);
+
+        if(!wrapper.bytesAvailable) return true;
+
+        this._achievement.state = wrapper.readShort();
 
         return true;
     }

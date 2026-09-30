@@ -1,17 +1,20 @@
-import { IFurnitureStackingHeightMap, ILegacyWallGeometry, IObjectData, IRoomCanvasMouseListener, IRoomEngineServices, IRoomGeometry, IRoomObject, IRoomObjectController, IRoomObjectEventManager, ISelectedRoomObjectData, IVector3D, MouseEventType, RoomObjectCategory, RoomObjectOperationType, RoomObjectPlacementSource, RoomObjectType, RoomObjectUserType, RoomObjectVariable } from '@nitrots/api';
-import { BotPlaceComposer, ChestOpenComposer, ClickFurniMessageComposer, ClickUserMessageComposer, FurnitureColorWheelComposer, FurnitureDiceActivateComposer, FurnitureDiceDeactivateComposer, FurnitureFloorUpdateComposer, FurnitureGroupInfoComposer, FurnitureMultiStateComposer, FurnitureOneWayDoorComposer, FurniturePickupComposer, FurniturePlaceComposer, FurniturePostItPlaceComposer, FurnitureRandomStateComposer, FurnitureWallMultiStateComposer, FurnitureWallUpdateComposer, GetCommunication, GetItemDataComposer, GetResolutionAchievementsMessageComposer, PetMoveComposer, PetPlaceComposer, RemoveWallItemComposer, RoomUnitLookComposer, RoomUnitWalkComposer, SetItemDataMessageComposer, SetObjectDataMessageComposer } from '@nitrots/communication';
-import { GetConfiguration } from '@nitrots/configuration';
-import { GetEventDispatcher, RoomEngineDimmerStateEvent, RoomEngineObjectEvent, RoomEngineObjectPlacedEvent, RoomEngineObjectPlacedOnUserEvent, RoomEngineObjectPlaySoundEvent, RoomEngineRoomAdEvent, RoomEngineSamplePlaybackEvent, RoomEngineTriggerWidgetEvent, RoomEngineUseProductEvent, RoomObjectBadgeAssetEvent, RoomObjectDataRequestEvent, RoomObjectDimmerStateUpdateEvent, RoomObjectEvent, RoomObjectFloorHoleEvent, RoomObjectFurnitureActionEvent, RoomObjectHSLColorEnableEvent, RoomObjectHSLColorEnabledEvent, RoomObjectMouseEvent, RoomObjectMoveEvent, RoomObjectPlaySoundIdEvent, RoomObjectRoomAdEvent, RoomObjectSamplePlaybackEvent, RoomObjectSoundMachineEvent, RoomObjectStateChangedEvent, RoomObjectTileMouseEvent, RoomObjectWallMouseEvent, RoomObjectWidgetRequestEvent, RoomSpriteMouseEvent } from '@nitrots/events';
-import { GetRoomSessionManager, GetSessionDataManager } from '@nitrots/session';
-import { CreateLinkEvent, NitroLogger, RoomId, Vector3d } from '@nitrots/utils';
+import { IFurnitureStackingHeightMap, ILegacyWallGeometry, IObjectData, IRoomCanvasMouseListener, IRoomEngineServices, IRoomGeometry, IRoomObject, IRoomObjectController, IRoomObjectEventManager, ISelectedRoomObjectData, IVector3D, MouseEventType, RoomObjectCategory, RoomObjectOperationType, RoomObjectPlacementSource, RoomObjectType, RoomObjectUserType, RoomObjectVariable } from '@octane/api';
+import { BotPlaceComposer, ChestOpenComposer, ClickFurniMessageComposer, ClickUserMessageComposer, FurnitureColorWheelComposer, FurnitureDiceActivateComposer, FurnitureDiceDeactivateComposer, FurnitureFloorUpdateComposer, FurnitureGroupInfoComposer, FurnitureMultiStateComposer, FurnitureOneWayDoorComposer, FurniturePickupComposer, FurniturePlaceComposer, FurniturePostItPlaceComposer, FurnitureRandomStateComposer, FurnitureWallMultiStateComposer, FurnitureWallUpdateComposer, GetCommunication, GetItemDataComposer, GetResolutionAchievementsMessageComposer, PetMoveComposer, PetPlaceComposer, RemoveWallItemComposer, RoomUnitLookComposer, RoomUnitWalkComposer, SetItemDataMessageComposer, SetObjectDataMessageComposer } from '@octane/communication';
+import { GetConfiguration } from '@octane/configuration';
+import { GetEventDispatcher, RoomEngineDimmerStateEvent, RoomEngineObjectEvent, RoomEngineObjectPlacedEvent, RoomEngineObjectPlacedOnUserEvent, RoomEngineObjectPlaySoundEvent, RoomEngineRoomAdEvent, RoomEngineSamplePlaybackEvent, RoomEngineTriggerWidgetEvent, RoomEngineUseProductEvent, RoomObjectBadgeAssetEvent, RoomObjectDataRequestEvent, RoomObjectDimmerStateUpdateEvent, RoomObjectEvent, RoomObjectFloorHoleEvent, RoomObjectFurnitureActionEvent, RoomObjectHSLColorEnableEvent, RoomObjectHSLColorEnabledEvent, RoomObjectMouseEvent, RoomObjectMoveEvent, RoomObjectPlaySoundIdEvent, RoomObjectRoomAdEvent, RoomObjectSamplePlaybackEvent, RoomObjectSoundMachineEvent, RoomObjectStateChangedEvent, RoomObjectTileMouseEvent, RoomObjectWallMouseEvent, RoomObjectWidgetRequestEvent, RoomSpriteMouseEvent } from '@octane/events';
+import { GetRoomSessionManager, GetSessionDataManager } from '@octane/session';
+import { CreateLinkEvent, OctaneLogger, RoomId, Vector3d } from '@octane/utils';
 import { isWiredChestFloorItem } from './utils/isWiredChestFloorItem';
 import { RoomEnterEffect, RoomObjectUpdateMessage } from '../../room';
 import { ObjectAvatarSelectedMessage, ObjectDataUpdateMessage, ObjectSelectedMessage, ObjectTileCursorUpdateMessage, ObjectVisibilityUpdateMessage } from './messages';
 import { SelectedRoomObjectData } from './utils';
+import { resolveWiredClickBehaviour, tileBehind } from './utils/WiredClickSettings';
 
 export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomObjectEventManager
 {
     private static readonly CLICK_USER_LOOK_DELAY_MS = 120;
+    /** Furni whose ctrl-click pickup the client confirms first (the Variables Web API add-on). */
+    public static readonly PICKUP_CONFIRM_TYPES: string[] = [ 'wf_xtra_var_web_api' ];
     private _eventIds: Map<number, Map<string, string>> = new Map();
 
     private _selectedAvatarId: number = -1;
@@ -128,6 +131,37 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
         return true;
     }
 
+    // Rotates the floor item currently being moved or placed without talking to
+    // the server: the preview direction only becomes real once it is dropped.
+    public rotateActiveObjectPreview(roomId: number, positive: boolean): boolean
+    {
+        if(!this._roomEngine) return false;
+
+        const selectedData = this.getSelectedRoomObjectData(roomId);
+
+        if(!selectedData || (selectedData.category !== RoomObjectCategory.FLOOR)) return false;
+
+        if((selectedData.operation !== RoomObjectOperationType.OBJECT_MOVE) && (selectedData.operation !== RoomObjectOperationType.OBJECT_PLACE)) return false;
+
+        const roomObject = this._roomEngine.getRoomObject(roomId, selectedData.id, selectedData.category);
+
+        if(!roomObject) return false;
+
+        const direction = this.getValidRoomObjectDirection(roomObject, positive);
+
+        if(direction === roomObject.getDirection().x) return false;
+
+        const newDirection = new Vector3d(direction);
+
+        if(!this.isValidLocation(roomObject, newDirection, this._roomEngine.getFurnitureStackingHeightMap(roomId))) return false;
+
+        roomObject.setDirection(newDirection);
+
+        this.updateSelectedObjectData(roomId, selectedData.id, selectedData.category, roomObject.getLocation(), newDirection, selectedData.operation, selectedData.typeId, selectedData.instanceData, selectedData.stuffData, selectedData.state, selectedData.animFrame, selectedData.posture);
+
+        return true;
+    }
+
     private getMouseEventId(category: number, eventType: string): string
     {
         const existing = this._eventIds.get(category);
@@ -175,7 +209,7 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
                 return;
             case RoomObjectMoveEvent.POSITION_CHANGED:
             case RoomObjectMoveEvent.OBJECT_REMOVED:
-                this.handleSelectedObjectRemove((event as RoomObjectMoveEvent), roomId);
+                this.handleSelectedObjectRemove((event), roomId);
                 return;
             case RoomObjectWidgetRequestEvent.OPEN_WIDGET:
             case RoomObjectWidgetRequestEvent.CLOSE_WIDGET:
@@ -215,14 +249,14 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
             case RoomObjectWidgetRequestEvent.INERNAL_LINK:
             case RoomObjectWidgetRequestEvent.ROOM_LINK:
             case RoomObjectWidgetRequestEvent.YOUTUBE:
-                this.onRoomObjectWidgetRequestEvent((event as RoomObjectWidgetRequestEvent), roomId);
+                this.onRoomObjectWidgetRequestEvent((event), roomId);
                 return;
             case RoomObjectFurnitureActionEvent.DICE_ACTIVATE:
             case RoomObjectFurnitureActionEvent.DICE_OFF:
             case RoomObjectFurnitureActionEvent.USE_HABBOWHEEL:
             case RoomObjectFurnitureActionEvent.STICKIE:
             case RoomObjectFurnitureActionEvent.ENTER_ONEWAYDOOR:
-                this.onRoomObjectFurnitureActionEvent((event as RoomObjectFurnitureActionEvent), roomId);
+                this.onRoomObjectFurnitureActionEvent((event), roomId);
                 return;
             case RoomObjectFurnitureActionEvent.SOUND_MACHINE_INIT:
             case RoomObjectFurnitureActionEvent.SOUND_MACHINE_START:
@@ -238,7 +272,7 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
                 return;
             case RoomObjectFloorHoleEvent.ADD_HOLE:
             case RoomObjectFloorHoleEvent.REMOVE_HOLE:
-                this.onRoomObjectFloorHoleEvent((event as RoomObjectFloorHoleEvent), roomId);
+                this.onRoomObjectFloorHoleEvent((event), roomId);
                 return;
             case RoomObjectRoomAdEvent.ROOM_AD_FURNI_CLICK:
             case RoomObjectRoomAdEvent.ROOM_AD_FURNI_DOUBLE_CLICK:
@@ -252,7 +286,7 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
                 return;
             case RoomObjectFurnitureActionEvent.MOUSE_ARROW:
             case RoomObjectFurnitureActionEvent.MOUSE_BUTTON:
-                this.handleMousePointer((event as RoomObjectFurnitureActionEvent), roomId);
+                this.handleMousePointer((event), roomId);
                 return;
             case RoomObjectPlaySoundIdEvent.PLAY_SOUND:
             case RoomObjectPlaySoundIdEvent.PLAY_SOUND_AT_PITCH:
@@ -269,10 +303,10 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
                 return;
             case RoomObjectDataRequestEvent.RODRE_CURRENT_USER_ID:
             case RoomObjectDataRequestEvent.RODRE_URL_PREFIX:
-                this.onRoomObjectDataRequestEvent((event as RoomObjectDataRequestEvent), roomId);
+                this.onRoomObjectDataRequestEvent((event), roomId);
                 return;
             default:
-                NitroLogger.warn('Unhandled Event', event.constructor.name, 'Object ID', event.object.id);
+                OctaneLogger.warn('Unhandled Event', event.constructor.name, 'Object ID', event.object.id);
                 return;
         }
     }
@@ -341,6 +375,55 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
         }
     }
 
+    /**
+     * What the room's wired asked this player's clicks to do. Pass-through means the avatar or
+     * furni is not clicked at all and the player walks to the tile under it, as if it were not
+     * there; walk-behind lets the click reach the avatar and also walks the player to the tile
+     * behind it. Returns true when the click has been consumed.
+     */
+    private applyWiredClickSettings(event: RoomObjectMouseEvent, roomId: number, operation: string): boolean
+    {
+        if(!this._roomEngine || !event) return false;
+
+        if(operation && (operation !== RoomObjectOperationType.OBJECT_UNDEFINED)) return false;
+
+        if(event.altKey || event.ctrlKey || event.shiftKey) return false;
+
+        if((event instanceof RoomObjectTileMouseEvent) || (event instanceof RoomObjectWallMouseEvent)) return false;
+
+        const category = this._roomEngine.getRoomObjectCategoryForType(event.objectType);
+        const behaviour = resolveWiredClickBehaviour(category, { userOption: this._roomEngine.wiredClickUserOption, furniOption: this._roomEngine.wiredClickFurniOption });
+
+        if(behaviour === 'default') return false;
+
+        if(this._roomEngine.isDecorating) return false;
+
+        const session = GetRoomSessionManager().getSession(roomId);
+
+        if(!session || session.isSpectator) return false;
+
+        const roomObject = this._roomEngine.getRoomObject(roomId, event.objectId, category);
+
+        if(!roomObject) return false;
+
+        const location = roomObject.getLocation();
+        const x = Math.floor(location.x);
+        const y = Math.floor(location.y);
+
+        if(behaviour === 'pass-through')
+        {
+            if(!this._roomEngine.moveBlocked) this.sendWalkUpdate(x, y);
+
+            return true;
+        }
+
+        const behind = tileBehind(x, y, roomObject.getDirection().x);
+
+        if(!this._roomEngine.moveBlocked) this.sendWalkUpdate(behind.x, behind.y);
+
+        return false;
+    }
+
     private handleRoomObjectMouseClickEvent(event: RoomObjectMouseEvent, roomId: number): void
     {
         if(!event) return;
@@ -350,6 +433,8 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
         const selectedData = this.getSelectedRoomObjectData(roomId);
 
         if(selectedData) operation = selectedData.operation;
+
+        if(this.applyWiredClickSettings(event, roomId, operation)) return;
 
         this.clickRoomObject(event, operation);
 
@@ -485,7 +570,14 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
 
                             else if(event.ctrlKey && !event.altKey && !event.shiftKey)
                             {
-                                this.modifyRoomObject(roomId, event.objectId, category, RoomObjectOperationType.OBJECT_PICKUP);
+                                if(RoomObjectEventHandler.PICKUP_CONFIRM_TYPES.includes(event.objectType))
+                                {
+                                    GetEventDispatcher().dispatchEvent(new RoomEngineObjectEvent(RoomEngineObjectEvent.REQUEST_PICKUP, roomId, event.objectId, category));
+                                }
+                                else
+                                {
+                                    this.modifyRoomObject(roomId, event.objectId, category, RoomObjectOperationType.OBJECT_PICKUP);
+                                }
                             }
 
                             if(!this._roomEngine.isPlayingGame())
@@ -2159,26 +2251,26 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
             {
                 targetAvatar.logic.processUpdateMessage(new ObjectAvatarSelectedMessage(true));
 
-                  avatarSelected = true;
+                avatarSelected = true;
 
-                  this._selectedAvatarId = objectId;
+                this._selectedAvatarId = objectId;
 
-                  const location = targetAvatar.getLocation();
+                const location = targetAvatar.getLocation();
 
-                  if(location)
-                  {
-                      this._pendingAvatarLookTimeout = setTimeout(() =>
-                      {
-                          this._pendingAvatarLookTimeout = null;
+                if(location)
+                {
+                    this._pendingAvatarLookTimeout = setTimeout(() =>
+                    {
+                        this._pendingAvatarLookTimeout = null;
 
-                          if(this.shouldSuppressAvatarLook()) return;
-                          if(this._selectedAvatarId !== objectId) return;
+                        if(this.shouldSuppressAvatarLook()) return;
+                        if(this._selectedAvatarId !== objectId) return;
 
-                          GetCommunication().connection.send(new RoomUnitLookComposer(~~(location.x), ~~(location.y)));
-                      }, RoomObjectEventHandler.CLICK_USER_LOOK_DELAY_MS);
-                  }
-              }
-          }
+                        GetCommunication().connection.send(new RoomUnitLookComposer(~~(location.x), ~~(location.y)));
+                    }, RoomObjectEventHandler.CLICK_USER_LOOK_DELAY_MS);
+                }
+            }
+        }
 
         const selectionArrow = this._roomEngine.getRoomObjectSelectionArrow(roomId);
 
@@ -2204,7 +2296,7 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
 
     private shouldSuppressAvatarLook(): boolean
     {
-        const control = (globalThis as any).__nitroAvatarClickControl;
+        const control = (globalThis as any).__octaneAvatarClickControl;
 
         return !!control && (control.suppressRotateUntil > Date.now());
     }

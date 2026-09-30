@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 import { HousekeepingRoomData } from './HousekeepingRoomData';
 
 export class HousekeepingRoomDetailParser implements IMessageParser
@@ -25,6 +25,12 @@ export class HousekeepingRoomDetailParser implements IMessageParser
         return true;
     }
 
-    public get found(): boolean { return this._found; }
-    public get room(): HousekeepingRoomData | null { return this._room; }
+    public get found(): boolean
+    {
+        return this._found;
+    }
+    public get room(): HousekeepingRoomData | null
+    {
+        return this._room;
+    }
 }

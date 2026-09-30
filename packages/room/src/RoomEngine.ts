@@ -1,10 +1,11 @@
-import { IFurnitureStackingHeightMap, IGetImageListener, IImageResult, ILegacyWallGeometry, IObjectData, IPetColorResult, IPetCustomPart, IRoomAreaSelectionManager, IRoomContentListener, IRoomContentLoader, IRoomCreator, IRoomEngine, IRoomEngineServices, IRoomGeometry, IRoomInstance, IRoomManager, IRoomManagerListener, IRoomObject, IRoomObjectController, IRoomRenderer, IRoomRenderingCanvas, IRoomSessionManager, ISelectedRoomObjectData, ISessionDataManager, ITileObjectMap, IUpdateReceiver, IVector3D, LegacyDataType, MouseEventType, ObjectDataFactory, PetFigureData, RoomControllerLevel, RoomObjectCategory, RoomObjectOperationType, RoomObjectUserType, RoomObjectVariable, ToolbarIconEnum } from '@nitrots/api';
-import { GetCommunication, RenderRoomMessageComposer, RenderRoomThumbnailMessageComposer } from '@nitrots/communication';
-import { GetConfiguration } from '@nitrots/configuration';
-import { BadgeImageReadyEvent, GetEventDispatcher, NitroToolbarAnimateIconEvent, RoomBackgroundColorEvent, RoomDragEvent, RoomEngineAreaHideStateEvent, RoomEngineEvent, RoomEngineObjectEvent, RoomObjectEvent, RoomObjectFurnitureActionEvent, RoomObjectMouseEvent, RoomSessionEvent, RoomToObjectOwnAvatarMoveEvent } from '@nitrots/events';
-import { GetRoomSessionManager, GetSessionDataManager } from '@nitrots/session';
-import { FurniId, GetTickerTime, NitroLogger, NumberBank, TextureUtils, Vector3d } from '@nitrots/utils';
-import { Container, Matrix, Point, Rectangle, RenderTexture, Sprite, Texture, Ticker } from 'pixi.js';
+import { IFurnitureStackingHeightMap, IGetImageListener, IImageResult, ILegacyWallGeometry, IObjectData, IPetColorResult, IPetCustomPart, IRoomAreaSelectionManager, IRoomContentListener, IRoomContentLoader, IRoomCreator, IRoomEngine, IRoomEngineServices, IRoomGeometry, IRoomInstance, IRoomManager, IRoomManagerListener, IRoomObject, IRoomObjectController, IRoomRenderer, IRoomRenderingCanvas, IRoomSessionManager, ISelectedRoomObjectData, ISessionDataManager, ITileObjectMap, IUpdateReceiver, IVector3D, LegacyDataType, MouseEventType, ObjectDataFactory, PetFigureData, RoomControllerLevel, RoomObjectCategory, RoomObjectOperationType, RoomObjectUserType, RoomObjectVariable, ToolbarIconEnum } from '@octane/api';
+import { GetCommunication, RenderRoomMessageComposer, RenderRoomThumbnailMessageComposer } from '@octane/communication';
+import { GetConfiguration } from '@octane/configuration';
+import { BadgeImageReadyEvent, GetEventDispatcher, OctaneToolbarAnimateIconEvent, RoomBackgroundColorEvent, RoomDragEvent, RoomEngineAreaHideStateEvent, RoomEngineEvent, RoomEngineObjectEvent, RoomObjectEvent, RoomObjectFurnitureActionEvent, RoomObjectMouseEvent, RoomSessionEvent, RoomToObjectOwnAvatarMoveEvent } from '@octane/events';
+import { GetRoomSessionManager, GetSessionDataManager } from '@octane/session';
+import { FurniId, GetTexturePool, GetTickerTime, OctaneLogger, NumberBank, TextureUtils, Vector3d } from '@octane/utils';
+import { Container, Matrix, Point, PointData, Rectangle, RenderTexture, Sprite, Texture, Ticker } from 'pixi.js';
+import { DEFAULT_WIRED_CLICK_SETTINGS, normalizeWiredClickSettings, WiredClickSettings } from './utils/WiredClickSettings';
 import { GetRoomContentLoader } from './GetRoomContentLoader';
 import { GetRoomManager } from './GetRoomManager';
 import { GetRoomMessageHandler } from './GetRoomMessageHandler';
@@ -12,9 +13,11 @@ import { GetRoomObjectLogicFactory } from './GetRoomObjectLogicFactory';
 import { ImageResult } from './ImageResult';
 import { RoomInstance } from './RoomInstance';
 import { RoomObjectEventHandler } from './RoomObjectEventHandler';
+import { buildRoomObjectImageKey, DisposableTexture, RoomObjectImageCache, SharedImageResult } from './RoomObjectImageCache';
 import { RoomVariableEnum } from './RoomVariableEnum';
 import { ObjectAvatarCarryObjectUpdateMessage, ObjectAvatarChatUpdateMessage, ObjectAvatarDanceUpdateMessage, ObjectAvatarEffectUpdateMessage, ObjectAvatarExperienceUpdateMessage, ObjectAvatarExpressionUpdateMessage, ObjectAvatarFigureUpdateMessage, ObjectAvatarFlatControlUpdateMessage, ObjectAvatarGestureUpdateMessage, ObjectAvatarGuideStatusUpdateMessage, ObjectAvatarHabbiconUpdateMessage, ObjectAvatarMutedUpdateMessage, ObjectAvatarOwnMessage, ObjectAvatarPetGestureUpdateMessage, ObjectAvatarPlayerValueUpdateMessage, ObjectAvatarPlayingGameUpdateMessage, ObjectAvatarPostureUpdateMessage, ObjectAvatarSignUpdateMessage, ObjectAvatarSleepUpdateMessage, ObjectAvatarStickerUpdateMessage, ObjectAvatarTypingUpdateMessage, ObjectAvatarUpdateMessage, ObjectAvatarUseObjectUpdateMessage, ObjectDataUpdateMessage, ObjectGroupBadgeUpdateMessage, ObjectHeightUpdateMessage, ObjectItemDataUpdateMessage, ObjectModelDataUpdateMessage, ObjectMoveUpdateMessage, ObjectRoomColorUpdateMessage, ObjectRoomFloorHoleUpdateMessage, ObjectRoomMaskUpdateMessage, ObjectRoomPlanePropertyUpdateMessage, ObjectRoomPlaneVisibilityUpdateMessage, ObjectRoomUpdateMessage, ObjectStateUpdateMessage, RoomObjectUpdateMessage } from './messages';
 import { RoomLogic, RoomMapData } from './object';
+import { RoomWindowReflectionState } from './object/visualization/RoomWindowReflectionState';
 import { RoomRenderer } from './renderer';
 import { RoomAreaSelectionManager, RoomCamera, RoomData, RoomEnterEffect, RoomFurnitureData, RoomGeometry, RoomInstanceData, RoomObjectBadgeImageAssetListener } from './utils';
 
@@ -44,6 +47,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
     private _roomObjectEventHandler: RoomObjectEventHandler = new RoomObjectEventHandler(this);
     private _imageObjectIdBank: NumberBank = new NumberBank(1000);
     private _imageCallbacks: Map<string, IGetImageListener[]> = new Map();
+    private _imageCache: RoomObjectImageCache = new RoomObjectImageCache();
     private _thumbnailObjectIdBank: NumberBank = new NumberBank(1000);
     private _thumbnailCallbacks: Map<string, IGetImageListener[]> = new Map();
     private _activeRoomId: number = -1;
@@ -57,6 +61,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
     private _activeRoomDragX: number = 0;
     private _activeRoomDragY: number = 0;
     private _moveBlocked: boolean = false;
+    private _wiredClickSettings: WiredClickSettings = DEFAULT_WIRED_CLICK_SETTINGS;
     private _roomDraggingAlwaysCenters: boolean = false;
     private _roomAllowsDragging: boolean = true;
     private _roomDatas: Map<number, RoomData> = new Map();
@@ -71,7 +76,6 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
     {
         GetRoomObjectLogicFactory().registerEventFunction(event => this.processRoomObjectEvent(event));
 
-        // Store callback for cleanup
         this._roomSessionEventCallback = (event: RoomSessionEvent) => this.onRoomSessionEvent(event);
         GetEventDispatcher().addEventListener<RoomSessionEvent>(RoomSessionEvent.STARTED, this._roomSessionEventCallback);
         GetEventDispatcher().addEventListener<RoomSessionEvent>(RoomSessionEvent.ENDED, this._roomSessionEventCallback);
@@ -114,7 +118,6 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
     public dispose(): void
     {
-        // Remove event listeners
         if(this._roomSessionEventCallback)
         {
             GetEventDispatcher().removeEventListener(RoomSessionEvent.STARTED, this._roomSessionEventCallback);
@@ -122,10 +125,8 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
             this._roomSessionEventCallback = null;
         }
 
-        // Dispose room message handler
         GetRoomMessageHandler().dispose();
 
-        // Clear all room instances
         for(const roomId of this._roomDatas.keys())
         {
             this.removeRoomInstance(roomId);
@@ -136,11 +137,30 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         this._imageCallbacks.clear();
         this._thumbnailCallbacks.clear();
         this._badgeListenerObjects.clear();
+        this.clearRoomObjectImageCache();
     }
 
     public setActiveRoomId(roomId: number): void
     {
+        // A wired click setting belongs to the room that sent it.
+        if(roomId !== this._activeRoomId) this._wiredClickSettings = DEFAULT_WIRED_CLICK_SETTINGS;
+
         this._activeRoomId = roomId;
+    }
+
+    public setWiredClickSettings(userOption: number, furniOption: number): void
+    {
+        this._wiredClickSettings = normalizeWiredClickSettings(userOption, furniOption);
+    }
+
+    public get wiredClickUserOption(): number
+    {
+        return this._wiredClickSettings.userOption;
+    }
+
+    public get wiredClickFurniOption(): number
+    {
+        return this._wiredClickSettings.furniOption;
     }
 
     public destroyRoom(roomId: number): void
@@ -171,6 +191,8 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
             existing.dispose();
         }
 
+        RoomWindowReflectionState.clearRoom(this.getRoomId(roomId));
+
         for(const key of Array.from(this._areaHideHoleCounts.keys()))
         {
             if(key.startsWith(roomId + ':')) this._areaHideHoleCounts.delete(key);
@@ -187,7 +209,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
         if(!roomMap)
         {
-            NitroLogger.warn('Room property messages');
+            OctaneLogger.warn('Room property messages');
 
             return;
         }
@@ -391,19 +413,27 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         if(roomCanvas) roomCanvas.setMask(flag);
     }
 
-    public setRoomInstanceRenderingCanvasScale(roomId: number, canvasId: number, level: number, point: Point = null, offsetPoint: Point = null, isFlipForced: boolean = false, flag: boolean = false): void
+    public setRoomInstanceRenderingCanvasScale(roomId: number, canvasId: number, level: number, point: PointData = null, offsetPoint: PointData = null, isFlipForced: boolean = false, isAnimated: boolean = false): void
     {
         if(!GetConfiguration().getValue('room.zoom.enabled', true)) return;
 
-        // Preserve fractional display scales such as 2.5.
-        // RoomSpriteCanvas and Pixi both support fractional scaling directly.
-        if(!flag) level = ((isFlipForced) ? -1 : ((level) < 1) ? 0.5 : level);
+        // Discrete user zoom levels snap to whole steps while animated
+        // transitions may pass fractional intermediate scales through.
+        // Forced flips leave the current zoom level unchanged.
+        if(!isFlipForced)
+        {
+            if(level < 1) level = 0.5;
+            else if(!isAnimated) level = Math.floor(level);
+        }
 
         const roomCanvas = this.getRoomInstanceRenderingCanvas(roomId, canvasId);
 
         if(!roomCanvas) return;
 
-        roomCanvas.setScale(level, point, offsetPoint, isFlipForced);
+        // A forced flip toggles the 180 degree flip and leaves the zoom scale alone.
+        if(isFlipForced) roomCanvas.setFlip(!roomCanvas.isFlipped, point, offsetPoint);
+        else roomCanvas.setScale(level, point, offsetPoint, false);
+
         this.syncRoomCameraLocationToCanvasOffset(roomId, roomCanvas);
 
         GetEventDispatcher().dispatchEvent(new RoomEngineEvent(RoomEngineEvent.ROOM_ZOOMED, roomId));
@@ -421,7 +451,8 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
     private syncRoomCameraLocationToCanvasOffset(roomId: number, canvas: IRoomRenderingCanvas): void
     {
-        if(!this.useOffsetScrolling || !canvas || (canvas.scale <= 0)) return;
+        // Offset scrolling is suspended while the room is flipped.
+        if(!this.useOffsetScrolling || !canvas || (canvas.scale <= 0) || canvas.isFlipped) return;
 
         const instanceData = this.getRoomInstanceData(roomId);
 
@@ -497,6 +528,25 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         if(!canvas) return 1;
 
         return canvas.scale;
+    }
+
+    public getRoomInstanceRenderingCanvasIsFlipped(roomId: number = -1000, canvasId: number = -1): boolean
+    {
+        if(roomId === -1000) roomId = this._activeRoomId;
+
+        if(canvasId === -1) canvasId = this._activeRoomActiveCanvas;
+
+        const canvas = this.getRoomInstanceRenderingCanvas(roomId, canvasId);
+
+        return !!(canvas && canvas.isFlipped);
+    }
+
+    // Signed display scale of a canvas: negative on both axes while flipped.
+    private getCanvasTransformScale(canvas: IRoomRenderingCanvas): number
+    {
+        if(!canvas) return 1;
+
+        return (canvas.isFlipped ? -canvas.scale : canvas.scale);
     }
 
     public initializeRoomInstanceRenderingCanvas(roomId: number, canvasId: number, width: number, height: number): void
@@ -1002,6 +1052,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         {
             model.setValue(RoomObjectVariable.FURNITURE_COLOR, this.getFurnitureWallColorIndex(data.typeId));
             model.setValue(RoomObjectVariable.FURNITURE_TYPE_ID, data.typeId);
+            model.setValue(RoomObjectVariable.FURNITURE_IS_WALL_ITEM, 1);
             model.setValue(RoomObjectVariable.FURNITURE_AD_URL, this.getRoomObjectAdUrl(data.type));
             model.setValue(RoomObjectVariable.FURNITURE_REAL_ROOM_OBJECT, (data.realRoomObject ? 1 : 0));
             model.setValue(RoomObjectVariable.OBJECT_ACCURATE_Z_VALUE, 1);
@@ -1055,8 +1106,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
     private get cameraFollowDuration(): number
     {
-        return 1000;
-        //return (getBoolean("room.camera.follow_user")) ? 1000 : 0;
+        return GetConfiguration().getValue<boolean>('room.camera.follow_user', true) ? 1000 : 0;
     }
 
     private updateRoomCameras(time: number): void
@@ -1099,7 +1149,8 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         const renderingCanvas = this.getRoomInstanceRenderingCanvas(roomId, canvasId);
         const instanceData = this.getRoomInstanceData(roomId);
 
-        if(!renderingCanvas || !instanceData || (renderingCanvas.scale !== 1)) return;
+        // The camera never follows while the room is flipped.
+        if(!renderingCanvas || !instanceData || (renderingCanvas.scale !== 1) || renderingCanvas.isFlipped) return;
 
         const roomGeometry = (renderingCanvas.geometry as RoomGeometry);
         const roomCamera = instanceData.roomCamera;
@@ -1405,7 +1456,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
         const rectangle = visualization.getBoundingRectangle();
         const canvas = this.getRoomInstanceRenderingCanvas(roomId, canvasId);
-        const scale = ((canvas) ? canvas.scale : 1);
+        const scale = this.getCanvasTransformScale(canvas);
         const screenPoint = geometry.getScreenPoint(roomObject.getLocation());
 
         if(!screenPoint) return null;
@@ -1413,10 +1464,22 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         screenPoint.x = Math.round(screenPoint.x);
         screenPoint.y = Math.round(screenPoint.y);
 
-        rectangle.x = (rectangle.x * scale);
-        rectangle.y = (rectangle.y * scale);
-        rectangle.width = (rectangle.width * scale);
-        rectangle.height = (rectangle.height * scale);
+        if(scale < 0)
+        {
+            // A flipped room projects the far corner of the rectangle first,
+            // so the far edge becomes the near one and the size stays positive.
+            rectangle.x = ((rectangle.x + rectangle.width) * scale);
+            rectangle.y = ((rectangle.y + rectangle.height) * scale);
+            rectangle.width = (rectangle.width * -scale);
+            rectangle.height = (rectangle.height * -scale);
+        }
+        else
+        {
+            rectangle.x = (rectangle.x * scale);
+            rectangle.y = (rectangle.y * scale);
+            rectangle.width = (rectangle.width * scale);
+            rectangle.height = (rectangle.height * scale);
+        }
 
         screenPoint.x = (screenPoint.x * scale);
         screenPoint.y = (screenPoint.y * scale);
@@ -1426,8 +1489,11 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
         if(!canvas) return null;
 
-        rectangle.x += (Math.round(canvas.width / 2) + canvas.screenOffsetX);
-        rectangle.y += (Math.round(canvas.height / 2) + canvas.screenOffsetY);
+        const canvasWidth = (canvas.isFlipped ? -canvas.width : canvas.width);
+        const canvasHeight = (canvas.isFlipped ? -canvas.height : canvas.height);
+
+        rectangle.x += (Math.round(canvasWidth / 2) + canvas.screenOffsetX);
+        rectangle.y += (Math.round(canvasHeight / 2) + canvas.screenOffsetY);
 
         return rectangle;
     }
@@ -1464,6 +1530,8 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         if(existing) return existing;
 
         const data = new RoomInstanceData(roomId);
+
+        data.roomCamera.moveSpeed = Number(GetConfiguration().getValue<number>('room.camera.move.speed', RoomCamera.DEFAULT_MOVE_SPEED));
 
         this._roomInstanceDatas.set(data.roomId, data);
 
@@ -1718,14 +1786,14 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
                         const extras = roomObject.model.getValue<string>(RoomObjectVariable.FURNITURE_EXTRAS);
                         const dataKey = roomObject.model.getValue<number>(RoomObjectVariable.FURNITURE_DATA_FORMAT);
                         const objectData = ObjectDataFactory.getData(dataKey);
-                        const icon = this.getFurnitureFloorIcon(typeId, null, extras, objectData).data;
+                        const icon = this.getFurnitureFloorIcon(typeId, null, extras, objectData);
 
-                        if(icon)
+                        if(icon && icon.data)
                         {
                             (async () =>
                             {
-                                const image = await TextureUtils.generateImage(icon);
-                                const event = new NitroToolbarAnimateIconEvent(image, screenLocation.x, screenLocation.y);
+                                const image = await icon.getImage();
+                                const event = new OctaneToolbarAnimateIconEvent(image, screenLocation.x, screenLocation.y);
 
                                 event.iconName = ToolbarIconEnum.INVENTORY;
 
@@ -1762,17 +1830,17 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
                 {
                     const typeId = roomObject.model.getValue<number>(RoomObjectVariable.FURNITURE_TYPE_ID);
                     const objectData = roomObject.model.getValue<string>(RoomObjectVariable.FURNITURE_DATA);
-                    const icon = this.getFurnitureWallIcon(typeId, null, objectData).data;
+                    const icon = this.getFurnitureWallIcon(typeId, null, objectData);
 
-                    if(icon)
+                    if(icon && icon.data)
                     {
                         (async () =>
                         {
-                            const image = await TextureUtils.generateImage(icon);
+                            const image = await icon.getImage();
 
                             if(GetEventDispatcher())
                             {
-                                const event = new NitroToolbarAnimateIconEvent(image, screenLocation.x, screenLocation.y);
+                                const event = new OctaneToolbarAnimateIconEvent(image, screenLocation.x, screenLocation.y);
 
                                 event.iconName = ToolbarIconEnum.INVENTORY;
 
@@ -1981,8 +2049,8 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
         return true;
     }
-	
-	public getFurniLocation(roomId: number, objectId: number, isWallItem: boolean): string
+
+    public getFurniLocation(roomId: number, objectId: number, isWallItem: boolean): string
     {
         return isWallItem
             ? this.getRoomObjectWall(roomId, objectId).getLocation().toString()
@@ -2394,7 +2462,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
         matrix.scale((halfWidth / texture.width), (halfHeight / texture.height));
 
-        return TextureUtils.createAndWriteRenderTexture(halfWidth, halfHeight, new Sprite(texture), matrix);
+        return TextureUtils.writeToTexture(new Sprite(texture), GetTexturePool().getTexture(halfWidth, halfHeight), true, matrix);
     }
 
     public dispatchMouseEvent(canvasId: number, x: number, y: number, type: string, altKey: boolean, ctrlKey: boolean, shiftKey: boolean, buttonDown: boolean): void
@@ -2511,7 +2579,9 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
                         if(camera)
                         {
-                            if(this.useOffsetScrolling)
+                            // The camera never follows a flipped room, so its
+                            // location is left alone until the flip is undone.
+                            if(this.useOffsetScrolling && !canvas.isFlipped)
                             {
                                 if(!camera.isMoving)
                                 {
@@ -2621,6 +2691,13 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         this._roomObjectEventHandler.modifyRoomObject(this._activeRoomId, objectId, category, operation);
     }
 
+    public rotateActiveObjectPreview(positive: boolean): boolean
+    {
+        if(!this._roomObjectEventHandler) return false;
+
+        return this._roomObjectEventHandler.rotateActiveObjectPreview(this._activeRoomId, positive);
+    }
+
     public modifyRoomObjectDataWithMap(objectId: number, category: number, operation: string, data: Map<string, string>): boolean
     {
         if(!this._roomObjectEventHandler) return false;
@@ -2683,11 +2760,16 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
         if(!renderingCanvas) return null;
 
-        screenPoint.x = (screenPoint.x * renderingCanvas.scale);
-        screenPoint.y = (screenPoint.y * renderingCanvas.scale);
+        // A flipped canvas projects through the negative scale and size.
+        const scale = this.getCanvasTransformScale(renderingCanvas);
+        const canvasWidth = (renderingCanvas.isFlipped ? -renderingCanvas.width : renderingCanvas.width);
+        const canvasHeight = (renderingCanvas.isFlipped ? -renderingCanvas.height : renderingCanvas.height);
 
-        screenPoint.x += ((renderingCanvas.width / 2) + renderingCanvas.screenOffsetX);
-        screenPoint.y += ((renderingCanvas.height / 2) + renderingCanvas.screenOffsetY);
+        screenPoint.x = (screenPoint.x * scale);
+        screenPoint.y = (screenPoint.y * scale);
+
+        screenPoint.x += ((canvasWidth / 2) + renderingCanvas.screenOffsetX);
+        screenPoint.y += ((canvasHeight / 2) + renderingCanvas.screenOffsetY);
 
         screenPoint.x = Math.round(screenPoint.x);
         screenPoint.y = Math.round(screenPoint.y);
@@ -2777,7 +2859,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
         if(isExistingObject)
         {
-            imageResult = this.getRoomObjectImage(this._activeRoomId, objectId, category, new Vector3d(), 1, null);
+            imageResult = this.getRoomObjectImageUncached(this._activeRoomId, objectId, category, new Vector3d(), 1, null);
         }
         else
         {
@@ -2803,16 +2885,16 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
                     const petFigureData = new PetFigureData(instanceData);
 
-                    imageResult = this.getRoomObjectPetImage(petFigureData.typeId, petFigureData.paletteId, petFigureData.color, new Vector3d(180), 64, null, true, 0, petFigureData.customParts, posture);
+                    imageResult = this.getRoomObjectPetImageUncached(petFigureData.typeId, petFigureData.paletteId, petFigureData.color, new Vector3d(180), 64, null, true, 0, petFigureData.customParts, posture);
                 }
                 else
                 {
-                    imageResult = this.getGenericRoomObjectImage(type, instanceData, new Vector3d(180), 64, null, 0, null, stuffData, state, frameNumber, posture);
+                    imageResult = this.getGenericRoomObjectImageUncached(type, instanceData, new Vector3d(180), 64, null, 0, null, stuffData, state, frameNumber, posture);
                 }
             }
             else
             {
-                imageResult = this.getGenericRoomObjectImage(type, colorIndex.toString(), new Vector3d(), 1, null, 0, instanceData, stuffData, state, frameNumber, posture);
+                imageResult = this.getGenericRoomObjectImageUncached(type, colorIndex.toString(), new Vector3d(), 1, null, 0, instanceData, stuffData, state, frameNumber, posture);
             }
         }
 
@@ -2835,10 +2917,8 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         }
     }
 
-    public getRoomObjectImage(roomId: number, objectId: number, category: number, direction: IVector3D, scale: number, listener: IGetImageListener, bgColor: number = 0): IImageResult
+    private resolveRoomObjectImageParams(roomId: number, objectId: number, category: number): { id: number; type: string; color: string; extras: string; data: IObjectData }
     {
-        if(!this._roomManager) return null;
-
         let id = -1;
         let type: string = null;
         let data: IObjectData = null;
@@ -2882,7 +2962,26 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
             }
         }
 
+        return { id, type, color, extras, data };
+    }
+
+    public getRoomObjectImage(roomId: number, objectId: number, category: number, direction: IVector3D, scale: number, listener: IGetImageListener, bgColor: number = 0): IImageResult
+    {
+        if(!this._roomManager) return null;
+
+        const { id, type, color, extras, data } = this.resolveRoomObjectImageParams(roomId, objectId, category);
+
         return this.getGenericRoomObjectImage(type, color, direction, scale, listener, bgColor, extras, data, -1, -1, null, id);
+    }
+
+    /** Same resolution as `getRoomObjectImage`, but never reads or writes the shared image cache - used for the mover icon, whose sprite outlives an eviction. */
+    private getRoomObjectImageUncached(roomId: number, objectId: number, category: number, direction: IVector3D, scale: number, listener: IGetImageListener, bgColor: number = 0): IImageResult
+    {
+        if(!this._roomManager) return null;
+
+        const { id, type, color, extras, data } = this.resolveRoomObjectImageParams(roomId, objectId, category);
+
+        return this.getGenericRoomObjectImageUncached(type, color, direction, scale, listener, bgColor, extras, data, -1, -1, null, id);
     }
 
     public getFurnitureFloorIconUrl(typeId: number): string
@@ -2937,9 +3036,8 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         return this.getGenericRoomObjectImage(type, color, direction, scale, listener, bgColor, extras, null, state, frameCount);
     }
 
-    public getRoomObjectPetImage(typeId: number, paletteId: number, color: number, direction: IVector3D, scale: number, listener: IGetImageListener, headOnly: boolean = false, bgColor: number = 0, customParts: IPetCustomPart[] = null, posture: string = null): IImageResult
+    private resolvePetImageParams(typeId: number, paletteId: number, color: number, headOnly: boolean, customParts: IPetCustomPart[]): { type: string; value: string }
     {
-        let type: string = null;
         let value = ((((typeId + ' ') + paletteId) + ' ') + color.toString(16));
 
         if(headOnly) value = (value + (' ' + 'head'));
@@ -2954,12 +3052,50 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
             }
         }
 
-        type = this._roomContentLoader.getPetNameForType(typeId);
+        const type = this._roomContentLoader.getPetNameForType(typeId);
+
+        return { type, value };
+    }
+
+    public getRoomObjectPetImage(typeId: number, paletteId: number, color: number, direction: IVector3D, scale: number, listener: IGetImageListener, headOnly: boolean = false, bgColor: number = 0, customParts: IPetCustomPart[] = null, posture: string = null): IImageResult
+    {
+        const { type, value } = this.resolvePetImageParams(typeId, paletteId, color, headOnly, customParts);
 
         return this.getGenericRoomObjectImage(type, value, direction, scale, listener, bgColor, null, null, -1, -1, posture);
     }
 
+    /** Same resolution as `getRoomObjectPetImage`, but never reads or writes the shared image cache - used for the mover icon. */
+    private getRoomObjectPetImageUncached(typeId: number, paletteId: number, color: number, direction: IVector3D, scale: number, listener: IGetImageListener, headOnly: boolean = false, bgColor: number = 0, customParts: IPetCustomPart[] = null, posture: string = null): IImageResult
+    {
+        const { type, value } = this.resolvePetImageParams(typeId, paletteId, color, headOnly, customParts);
+
+        return this.getGenericRoomObjectImageUncached(type, value, direction, scale, listener, bgColor, null, null, -1, -1, posture);
+    }
+
+    /**
+     * Renders (or reuses) the image of a room object built from raw parameters.
+     * The returned texture is owned by the internal image cache: consumers that
+     * need to keep it beyond the current callback should extract via `getImage()`
+     * rather than holding onto `data`.
+     */
     public getGenericRoomObjectImage(type: string, value: string, direction: IVector3D, scale: number, listener: IGetImageListener, bgColor: number = 0, extras: string = null, objectData: IObjectData = null, state: number = -1, frameCount: number = -1, posture: string = null, originalId: number = -1): IImageResult
+    {
+        return this.renderRoomObjectImage(type, value, direction, scale, listener, bgColor, extras, objectData, state, frameCount, posture, originalId, true);
+    }
+
+    /** Same render as `getGenericRoomObjectImage`, but never reads or writes the shared image cache - used for the mover icon, whose sprite outlives an eviction. */
+    private getGenericRoomObjectImageUncached(type: string, value: string, direction: IVector3D, scale: number, listener: IGetImageListener, bgColor: number = 0, extras: string = null, objectData: IObjectData = null, state: number = -1, frameCount: number = -1, posture: string = null, originalId: number = -1): IImageResult
+    {
+        return this.renderRoomObjectImage(type, value, direction, scale, listener, bgColor, extras, objectData, state, frameCount, posture, originalId, false);
+    }
+
+    /**
+     * Shared implementation behind `getGenericRoomObjectImage` and its uncached
+     * counterpart. `useCache` gates both the lookup and the store; a non-legacy
+     * `objectData` payload (one `getLegacyString()` cannot represent uniquely)
+     * also forces the uncached path regardless of `useCache`.
+     */
+    private renderRoomObjectImage(type: string, value: string, direction: IVector3D, scale: number, listener: IGetImageListener, bgColor: number, extras: string, objectData: IObjectData, state: number, frameCount: number, posture: string, originalId: number, useCache: boolean): IImageResult
     {
         if(!this._roomManager) return null;
 
@@ -2968,6 +3104,12 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         imageResult.id = -1;
 
         if(!type) return imageResult;
+
+        const imageKey = buildRoomObjectImageKey(type, value, direction, scale, extras, objectData, state, frameCount, posture);
+        const cacheable = useCache && (!objectData || objectData instanceof LegacyDataType);
+        const cached = cacheable ? this._imageCache.get(imageKey) : undefined;
+
+        if(cached) return new SharedImageResult(cached);
 
         let roomInstance = this._roomManager.getRoomInstance(RoomEngine.TEMPORARY_ROOM);
 
@@ -3084,19 +3226,41 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
             imageListeners.push(listener);
 
             model.setValue(RoomObjectVariable.IMAGE_QUERY_SCALE, scale);
-        }
-        else
-        {
-            roomInstance.removeRoomObject(objectId, objectCategory);
+            model.setValue(RoomObjectVariable.IMAGE_QUERY_KEY, cacheable ? imageKey : null);
 
-            this._imageObjectIdBank.freeNumber((objectId - 1));
+            geometry.dispose();
 
-            imageResult.id = 0;
+            return imageResult;
         }
+
+        roomInstance.removeRoomObject(objectId, objectCategory);
+
+        this._imageObjectIdBank.freeNumber((objectId - 1));
 
         geometry.dispose();
 
+        if(!texture)
+        {
+            imageResult.id = 0;
+
+            return imageResult;
+        }
+
+        if(cacheable) return new SharedImageResult(this._imageCache.set(imageKey, texture));
+
         return imageResult;
+    }
+
+    /**
+     * Drops cached room-object images. Call it after an asset or furnidata change
+     * that alters how a type renders. Textures handed out by the image API are
+     * owned by this cache and destroyed here. With `type`, only that type's
+     * entries are dropped; omitted, the whole cache is cleared.
+     */
+    public clearRoomObjectImageCache(type?: string): void
+    {
+        if(type) this._imageCache.clearByType(type);
+        else this._imageCache.clear();
     }
 
     public getGenericRoomObjectThumbnail(type: string, param: string, listener: IGetImageListener, extraData: string = null, stuffData: IObjectData = null): IImageResult
@@ -3163,7 +3327,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         return imageResult;
     }
 
-    public initalizeTemporaryObjectsByType(type: string, forceUpdate: boolean): void
+    public initalizeTemporaryObjectsByType(type: string, contentLoaded: boolean): void
     {
         const roomInstance = this._roomManager.getRoomInstance(RoomEngine.TEMPORARY_ROOM);
 
@@ -3209,6 +3373,8 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
                         texture = visualization.image;
                     }
 
+                    const imageKey = roomObject.model.getValue<string>(RoomObjectVariable.IMAGE_QUERY_KEY);
+
                     roomInstance.removeRoomObject(objectId, objectCategory);
 
                     this._imageObjectIdBank.freeNumber((objectId - 1));
@@ -3219,12 +3385,34 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
                     {
                         this._imageCallbacks.delete(objectId.toString());
 
-                        for(const imageListener of imageListeners)
+                        if(texture)
                         {
-                            if(!imageListener) continue;
+                            let entry = (contentLoaded && imageKey) ? this._imageCache.get(imageKey) : null;
 
-                            if(texture) imageListener.imageReady(new ImageResult(objectId, texture));
-                            else imageListener.imageFailed(objectId);
+                            if(entry)
+                            {
+                                if((texture !== entry.texture) && !(texture as unknown as DisposableTexture).destroyed) texture.destroy(true);
+                            }
+                            else if(contentLoaded && imageKey)
+                            {
+                                entry = this._imageCache.set(imageKey, texture);
+                            }
+
+                            for(const imageListener of imageListeners)
+                            {
+                                if(!imageListener) continue;
+
+                                imageListener.imageReady(entry ? new SharedImageResult(entry, objectId) : new ImageResult(objectId, texture));
+                            }
+                        }
+                        else
+                        {
+                            for(const imageListener of imageListeners)
+                            {
+                                if(!imageListener) continue;
+
+                                imageListener.imageFailed(objectId);
+                            }
                         }
                     }
                 }
@@ -3268,7 +3456,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
         if(!displayObject) return null;
 
-        return displayObject.getChildByName(RoomEngine.OVERLAY) ?? null;
+        return displayObject.getChildByLabel(RoomEngine.OVERLAY) ?? null;
     }
 
     private removeOverlayIconSprite(container: Container, label: string): boolean
@@ -3295,6 +3483,9 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
                         firstChild.destroy();
                     }
+
+                    // The icon sprite owns the render texture it was handed by getRoomObjectImage.
+                    child.destroy({ texture: true, textureSource: true });
 
                     return true;
                 }

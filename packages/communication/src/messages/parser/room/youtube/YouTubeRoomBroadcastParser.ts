@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 
 export class YouTubeRoomBroadcastParser implements IMessageParser
 {
@@ -29,7 +29,16 @@ export class YouTubeRoomBroadcastParser implements IMessageParser
         return true;
     }
 
-    public get videoId(): string { return this._videoId; }
-    public get senderName(): string { return this._senderName; }
-    public get playlist(): string[] { return this._playlist; }
+    public get videoId(): string
+    {
+        return this._videoId;
+    }
+    public get senderName(): string
+    {
+        return this._senderName;
+    }
+    public get playlist(): string[]
+    {
+        return this._playlist;
+    }
 }

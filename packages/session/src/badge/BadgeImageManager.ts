@@ -1,8 +1,8 @@
-import { GetAssetManager } from '@nitrots/assets';
-import { GetCommunication, GroupBadgePartsEvent } from '@nitrots/communication';
-import { GetConfiguration } from '@nitrots/configuration';
-import { BadgeImageReadyEvent, GetEventDispatcher } from '@nitrots/events';
-import { NitroLogger, TextureUtils } from '@nitrots/utils';
+import { GetAssetManager } from '@octane/assets';
+import { GetCommunication, GroupBadgePartsEvent } from '@octane/communication';
+import { GetConfiguration } from '@octane/configuration';
+import { BadgeImageReadyEvent, GetEventDispatcher } from '@octane/events';
+import { OctaneLogger, TextureUtils } from '@octane/utils';
 import { Container, Sprite, Texture } from 'pixi.js';
 import { BadgeInfo } from './BadgeInfo';
 import { GroupBadge } from './GroupBadge';
@@ -16,11 +16,13 @@ export class BadgeImageManager
     private _groupBases: Map<number, string[]> = new Map();
     private _groupSymbols: Map<number, string[]> = new Map();
     private _groupPartColors: Map<number, string> = new Map();
+    private static MAX_GROUP_BADGE_ATTEMPTS: number = 20;
+
     private _requestedBadges: Map<string, boolean> = new Map();
-    private _groupBadgesQueue: Map<string, boolean> = new Map();
+    private _groupBadgesQueue: Map<string, number> = new Map();
     private _readyToGenerateGroupBadges: boolean = false;
     private _groupBadgeAssetsLoaded: boolean = false;
-    private _groupBadgeAssetsLoading: Promise<boolean> = null;
+    private _groupBadgeAssetsLoading: Promise<boolean> | null = null;
     private _groupBadgeRetryTimeout: ReturnType<typeof setTimeout> = null;
 
     public async init(): Promise<void>
@@ -74,7 +76,7 @@ export class BadgeImageManager
 
                 catch (err)
                 {
-                    NitroLogger.error(err);
+                    OctaneLogger.error(err);
                 }
             };
 
@@ -83,7 +85,7 @@ export class BadgeImageManager
 
         else if(type === BadgeImageManager.GROUP_BADGE)
         {
-            this._groupBadgesQueue.set(badgeName, true);
+            if(!this._groupBadgesQueue.has(badgeName)) this._groupBadgesQueue.set(badgeName, 0);
             void this.processGroupBadgeQueue();
         }
 
@@ -127,7 +129,7 @@ export class BadgeImageManager
     {
         if(this._groupBadgeAssetsLoaded) return true;
 
-        if(!this._groupBadgeAssetsLoading)
+        if(this._groupBadgeAssetsLoading === null)
         {
             this._groupBadgeAssetsLoading = GetAssetManager().downloadAsset('local://group_badge')
                 .then(result =>
@@ -138,7 +140,7 @@ export class BadgeImageManager
                 })
                 .catch(err =>
                 {
-                    NitroLogger.error(err);
+                    OctaneLogger.error(err);
 
                     return false;
                 })
@@ -162,7 +164,23 @@ export class BadgeImageManager
 
         for(const badgeCode of Array.from(this._groupBadgesQueue.keys()))
         {
-            if(!this.loadGroupBadge(badgeCode)) hasPending = true;
+            if(this.loadGroupBadge(badgeCode)) continue;
+
+            const attempts = ((this._groupBadgesQueue.get(badgeCode) ?? 0) + 1);
+
+            if(attempts >= BadgeImageManager.MAX_GROUP_BADGE_ATTEMPTS)
+            {
+                this._groupBadgesQueue.delete(badgeCode);
+                this._requestedBadges.delete(badgeCode);
+
+                OctaneLogger.warn(`Group badge could not be rendered, giving up: ${badgeCode}`);
+            }
+            else
+            {
+                this._groupBadgesQueue.set(badgeCode, attempts);
+
+                hasPending = true;
+            }
         }
 
         if(hasPending) this.scheduleQueueRetry();
@@ -201,6 +219,13 @@ export class BadgeImageManager
         const tempSprite = new Sprite(Texture.EMPTY);
         let renderedLayers = 0;
 
+        const abort = (): boolean =>
+        {
+            container.destroy({ children: true });
+
+            return false;
+        };
+
         tempSprite.width = GroupBadgePart.IMAGE_WIDTH;
         tempSprite.height = GroupBadgePart.IMAGE_HEIGHT;
 
@@ -213,7 +238,7 @@ export class BadgeImageManager
 
             const partNames = ((part.type === 'b') ? this._groupBases.get(part.key) : this._groupSymbols.get(part.key));
 
-            if(!partNames || !partNames.length) return false;
+            if(!partNames || !partNames.length) return abort();
 
             for(const partName of partNames)
             {
@@ -242,10 +267,10 @@ export class BadgeImageManager
                 container.addChild(sprite);
             }
 
-            if(!renderedPartLayers) return false;
+            if(!renderedPartLayers) return abort();
         }
 
-        if(!renderedLayers) return false;
+        if(!renderedLayers) return abort();
 
         const texture = TextureUtils.generateTexture(container);
         container.destroy({ children: true });

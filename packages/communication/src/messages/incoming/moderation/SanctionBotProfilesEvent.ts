@@ -1,6 +1,6 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
-import { SanctionBotProfilesParser } from '../../../parser/moderation/SanctionBotProfilesParser';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
+import { SanctionBotProfilesParser } from '../../parser/moderation/SanctionBotProfilesParser';
 
 export class SanctionBotProfilesEvent
     extends MessageEvent

@@ -1,5 +1,5 @@
-import { IAdvancedMap, IGraphicAsset, IParticleSystem, IRoomObjectSprite } from '@nitrots/api';
-import { AdvancedMap, TextureUtils, Vector3d } from '@nitrots/utils';
+import { IAdvancedMap, IGraphicAsset, IParticleSystem, IRoomObjectSprite } from '@octane/api';
+import { AdvancedMap, TextureUtils, Vector3d } from '@octane/utils';
 import { AlphaFilter, Graphics, Matrix, Point, Sprite, Texture } from 'pixi.js';
 import { FurnitureAnimatedVisualization } from './FurnitureAnimatedVisualization';
 import { FurnitureParticleSystemEmitter } from './FurnitureParticleSystemEmitter';
@@ -49,7 +49,7 @@ export class FurnitureParticleSystem
 
         if(this._canvasTexture)
         {
-            this._canvasTexture.destroy();
+            this._canvasTexture.destroy(true);
             this._canvasTexture = null;
         }
 
@@ -65,14 +65,23 @@ export class FurnitureParticleSystem
             this._emptySprite = null;
         }
 
-        if (this._particleSprite)
+        if(this._particleSprite)
         {
             this._particleSprite.destroy();
             this._particleSprite = null;
         }
 
-        this._blackOverlayAlphaTransform = null;
-        this._particleColorTransform = null;
+        if(this._blackOverlayAlphaTransform)
+        {
+            this._blackOverlayAlphaTransform.destroy();
+            this._blackOverlayAlphaTransform = null;
+        }
+
+        if(this._particleColorTransform)
+        {
+            this._particleColorTransform.destroy();
+            this._particleColorTransform = null;
+        }
         this._identityMatrix = null;
         this._translationMatrix = null;
     }
@@ -109,9 +118,9 @@ export class FurnitureParticleSystem
         {
             if((this._roomSprite.width <= 1) || (this._roomSprite.height <= 1)) return;
 
-            if(this._canvasTexture && ((this._canvasTexture.width !== this._roomSprite.width) || (this._canvasTexture.height !== this._roomSprite.height))) 
+            if(this._canvasTexture && ((this._canvasTexture.width !== this._roomSprite.width) || (this._canvasTexture.height !== this._roomSprite.height)))
             {
-                this._canvasTexture.destroy();
+                this._canvasTexture.destroy(true);
                 this._canvasTexture = null;
             }
 
@@ -212,7 +221,7 @@ export class FurnitureParticleSystem
                     else
                     {
                         const point = new Point((tx + asset.offsetX), (ty + asset.offsetY));
-                        
+
                         this._particleSprite.x = point.x;
                         this._particleSprite.y = point.y;
 
@@ -308,8 +317,9 @@ export class FurnitureParticleSystem
 
         if(this._currentEmitter) this._currentEmitter.copyStateFrom(particleSystem._currentEmitter, (particleSystem._size / this._size));
 
-        if (this._canvasTexture) {
-            this._canvasTexture.destroy();
+        if(this._canvasTexture)
+        {
+            this._canvasTexture.destroy(true);
             this._canvasTexture = null;
         }
     }

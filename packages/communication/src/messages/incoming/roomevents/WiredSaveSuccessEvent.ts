@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { WiredSaveSuccessParser } from '../../parser';
 
 export class WiredSaveSuccessEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class WiredSaveSuccessEvent extends MessageEvent implements IMessageEvent
 
     public getParser(): WiredSaveSuccessParser
     {
-        return this.parser as WiredSaveSuccessParser;
+        return this.parser;
     }
 }

@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 
 export class CustomPrefixPurchaseFailedParser implements IMessageParser
 {
@@ -19,5 +19,8 @@ export class CustomPrefixPurchaseFailedParser implements IMessageParser
         return true;
     }
 
-    public get message(): string { return this._message; }
+    public get message(): string
+    {
+        return this._message;
+    }
 }

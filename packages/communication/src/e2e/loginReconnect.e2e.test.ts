@@ -1,5 +1,5 @@
-import { GetConfiguration } from '@nitrots/configuration';
-import { GetEventDispatcher, NitroEventType } from '@nitrots/events';
+import { GetConfiguration } from '@octane/configuration';
+import { GetEventDispatcher, OctaneEventType } from '@octane/events';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CommunicationManager } from '../CommunicationManager';
 import { GetCommunication } from '../GetCommunication';
@@ -38,15 +38,21 @@ describe('Polaris login and reconnect', () =>
 
         const recorder = recordConnectionStates(
             () => manager.connection.connectionState,
-            listener => GetEventDispatcher().subscribe(NitroEventType.CONNECTION_STATE_CHANGED, listener));
+            listener => GetEventDispatcher().subscribe(OctaneEventType.CONNECTION_STATE_CHANGED, listener));
 
         try
         {
             let initError: unknown = null;
             let initialized = false;
             void manager.init()
-                .then(() => { initialized = true; })
-                .catch(error => { initError = error; });
+                .then(() =>
+                {
+                    initialized = true;
+                })
+                .catch(error =>
+                {
+                    initError = error;
+                });
 
             await waitFor(() => initialized || !!initError, {
                 timeoutMs: 30000,
@@ -76,7 +82,7 @@ describe('Polaris login and reconnect', () =>
                     description: 'Polaris reauthentication after transport loss'
                 });
             }
-            catch(error)
+            catch (error)
             {
                 throw new Error(`${ (error as Error).message }; states=${ JSON.stringify(recorder.states) }`);
             }

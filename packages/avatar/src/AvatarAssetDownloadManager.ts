@@ -1,7 +1,7 @@
-import { IAssetManager, IAvatarFigureContainer, IAvatarImageListener } from '@nitrots/api';
-import { GetConfiguration } from '@nitrots/configuration';
-import { AvatarRenderLibraryEvent, GetEventDispatcher, NitroEvent, NitroEventType } from '@nitrots/events';
-import { loadGamedata } from '@nitrots/utils';
+import { IAssetManager, IAvatarFigureContainer, IAvatarImageListener } from '@octane/api';
+import { GetConfiguration } from '@octane/configuration';
+import { AvatarRenderLibraryEvent, GetEventDispatcher, OctaneEvent, OctaneEventType } from '@octane/events';
+import { loadGamedata } from '@octane/utils';
 import { AvatarAssetDownloadLibrary } from './AvatarAssetDownloadLibrary';
 import { AvatarStructure } from './AvatarStructure';
 
@@ -51,7 +51,7 @@ export class AvatarAssetDownloadManager
             // silently render empty. loadGamedata handles both split + single.
             responseData = await loadGamedata(url);
         }
-        catch(fetchErr)
+        catch (fetchErr)
         {
             throw new Error(`Could not load figure map from "${ url }" — check "avatar.figuremap.url" in renderer-config.json (${ fetchErr.message })`);
         }
@@ -60,7 +60,7 @@ export class AvatarAssetDownloadManager
 
         // Store callback for cleanup
         this._libraryLoadedCallback = (event: AvatarRenderLibraryEvent) => this.onLibraryLoaded(event);
-        GetEventDispatcher().addEventListener(NitroEventType.AVATAR_ASSET_DOWNLOADED, this._libraryLoadedCallback);
+        GetEventDispatcher().addEventListener(OctaneEventType.AVATAR_ASSET_DOWNLOADED, this._libraryLoadedCallback);
 
         await this.processMissingLibraries();
     }
@@ -69,7 +69,7 @@ export class AvatarAssetDownloadManager
     {
         if(this._libraryLoadedCallback)
         {
-            GetEventDispatcher().removeEventListener(NitroEventType.AVATAR_ASSET_DOWNLOADED, this._libraryLoadedCallback);
+            GetEventDispatcher().removeEventListener(OctaneEventType.AVATAR_ASSET_DOWNLOADED, this._libraryLoadedCallback);
             this._libraryLoadedCallback = null;
         }
 
@@ -168,7 +168,7 @@ export class AvatarAssetDownloadManager
 
                 this._figureListeners.delete(figure);
 
-                GetEventDispatcher().dispatchEvent(new NitroEvent(NitroEventType.AVATAR_ASSET_LOADED));
+                GetEventDispatcher().dispatchEvent(new OctaneEvent(OctaneEventType.AVATAR_ASSET_LOADED));
             }
         }
 
@@ -252,7 +252,7 @@ export class AvatarAssetDownloadManager
         // rh:1, ...), so "any part in an NFT library" would classify base
         // figure sets as NFT. A set is NFT only when every library that can
         // serve one of its parts is an NFT library.
-        let hasNftLibrary = false;
+        const hasNftLibrary = false;
 
         for(const part of partSet.parts)
         {
@@ -264,7 +264,7 @@ export class AvatarAssetDownloadManager
             if(!libraries) continue;
 
             let hasNftLibrary = false;
-            let hasStandardLibrary = false;
+            const hasStandardLibrary = false;
 
             for(const library of libraries)
             {
@@ -302,7 +302,7 @@ export class AvatarAssetDownloadManager
                     this._figureListeners.set(figure, listeners);
                 }
 
-                listeners.push(listener);
+                if(listeners.indexOf(listener) === -1) listeners.push(listener);
             }
 
             this._incompleteFigures.set(figure, pendingLibraries);

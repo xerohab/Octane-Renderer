@@ -1,5 +1,5 @@
-import { IBinaryWriter, ICodec, IConnection, IMessageDataWrapper } from '@nitrots/api';
-import { BinaryReader, BinaryWriter } from '@nitrots/utils';
+import { IBinaryWriter, ICodec, IConnection, IMessageDataWrapper } from '@octane/api';
+import { BinaryReader, BinaryWriter } from '@octane/utils';
 import { Byte } from '../Byte';
 import { Short } from '../Short';
 import { EvaWireDataWrapper } from './EvaWireDataWrapper';
@@ -79,7 +79,7 @@ export class EvaWireFormat implements ICodec
             if(length < 0 || (offset + 4 + length) > totalLength) break;
 
             const bodyStart = offset + 4;
-            const body = new BinaryReader(buffer.slice(bodyStart, bodyStart + length) as ArrayBuffer);
+            const body = new BinaryReader(buffer.slice(bodyStart, bodyStart + length));
 
             wrappers.push(new EvaWireDataWrapper(body.readShort(), body));
 

@@ -1,8 +1,86 @@
-import { AvatarGuideStatus, IConnection, IMessageEvent, IRoomCreator, IRoomObjectController, IRoomObject, IVector3D, LegacyDataType, ObjectRolling, PetType, RoomObjectCategory, RoomObjectType, RoomObjectUserType, RoomObjectVariable } from '@nitrots/api';
-import { AreaHideMessageEvent, ConfInvisStateMessageEvent, DiceValueMessageEvent, FloorHeightMapEvent, FurnitureAliasesComposer, FurnitureAliasesEvent, FurnitureDataEvent, FurnitureFloorAddEvent, FurnitureFloorDataParser, FurnitureFloorEvent, FurnitureFloorRemoveEvent, FurnitureFloorUpdateEvent, FurnitureWallAddEvent, FurnitureWallDataParser, FurnitureWallEvent, FurnitureWallRemoveEvent, FurnitureWallUpdateEvent, GetCommunication, GetRoomEntryDataMessageComposer, GuideSessionEndedMessageEvent, GuideSessionErrorMessageEvent, GuideSessionStartedMessageEvent, IgnoreResultEvent, ItemDataUpdateMessageEvent, ObjectsDataUpdateEvent, ObjectsRollingEvent, OneWayDoorStatusMessageEvent, PetExperienceEvent, PetFigureUpdateEvent, RoomEntryTileMessageEvent, RoomEntryTileMessageParser, RoomHeightMapEvent, RoomHeightMapUpdateEvent, RoomPaintEvent, RoomReadyMessageEvent, RoomUnitChatEvent, RoomUnitChatShoutEvent, RoomUnitChatWhisperEvent, RoomUnitDanceEvent, RoomUnitEffectEvent, RoomUnitEvent, RoomUnitExpressionEvent, RoomUnitHabbiconEvent, RoomUnitHandItemEvent, RoomUnitIdleEvent, RoomUnitInfoEvent, RoomUnitNumberEvent, RoomUnitRemoveEvent, RoomUnitStatusEvent, RoomUnitStatusMessage, RoomUnitStickerEvent, RoomUnitTypingEvent, RoomVisualizationSettingsEvent, UserInfoEvent, WiredFurniMoveStyleEvent, WiredFurniMovementData, WiredMovementsEvent, WiredUserDirectionUpdateData, WiredUserMovementData, YouArePlayingGameEvent } from '@nitrots/communication';
-import { GetRoomSessionManager, GetSessionDataManager } from '@nitrots/session';
-import { Vector3d } from '@nitrots/utils';
-import { FloorHeightMapMessageParser } from '@nitrots/communication';
+import {
+    AvatarGuideStatus,
+    IConnection,
+    IMessageEvent,
+    IRoomCreator,
+    IRoomObjectController,
+    IRoomObject,
+    IVector3D,
+    LegacyDataType,
+    ObjectRolling,
+    PetType,
+    RoomObjectCategory,
+    RoomObjectType,
+    RoomObjectUserType,
+    RoomObjectVariable } from '@octane/api';
+import { AreaHideMessageEvent,
+    ConfInvisStateMessageEvent,
+    DiceValueMessageEvent,
+    FloorHeightMapEvent,
+    FurnitureAliasesComposer,
+    FurnitureAliasesEvent,
+    FurnitureDataEvent,
+    FurnitureFloorAddEvent,
+    FurnitureFloorDataParser,
+    FurnitureFloorEvent,
+    FurnitureFloorRemoveEvent,
+    FurnitureFloorUpdateEvent,
+    FurnitureWallAddEvent,
+    FurnitureWallDataParser,
+    FurnitureWallEvent,
+    FurnitureWallRemoveEvent,
+    FurnitureWallUpdateEvent,
+    GetCommunication,
+    GetRoomEntryDataMessageComposer,
+    GuideSessionEndedMessageEvent,
+    GuideSessionErrorMessageEvent,
+    GuideSessionStartedMessageEvent,
+    IgnoreResultEvent,
+    ItemDataUpdateMessageEvent,
+    ObjectsDataUpdateEvent,
+    ObjectsRollingEvent,
+    OneWayDoorStatusMessageEvent,
+    PetExperienceEvent,
+    PetFigureUpdateEvent,
+    RoomEntryTileMessageEvent,
+    RoomEntryTileMessageParser,
+    RoomHeightMapEvent,
+    RoomHeightMapUpdateEvent,
+    RoomPaintEvent,
+    RoomReadyMessageEvent,
+    RoomUnitChatEvent,
+    RoomUnitChatShoutEvent,
+    RoomUnitChatWhisperEvent,
+    RoomUnitDanceEvent,
+    RoomUnitEffectEvent,
+    RoomUnitEvent,
+    RoomUnitExpressionEvent,
+    RoomUnitHandItemEvent,
+    RoomUnitIdleEvent,
+    RoomUnitInfoEvent,
+    RoomUnitNumberEvent,
+    RoomUnitRemoveEvent,
+    RoomUnitStatusEvent,
+    RoomUnitStatusMessage,
+    RoomUnitStickerEvent,
+    RoomUnitTypingEvent,
+    RoomVisualizationSettingsEvent,
+    UserInfoEvent,
+    WiredFurniMoveStyleEvent,
+    WiredFurniMovementData,
+    WiredMovementsEvent,
+    WiredUserDirectionUpdateData,
+    WiredUserMovementData,
+    YouArePlayingGameEvent,
+    ObjectRemoveMultipleEvent,
+    ItemRemoveMultipleEvent,
+    ItemsStateUpdateEvent,
+    RoomUseHabbiconEvent,
+    WiredFurniMoveStyleParser
+} from '@octane/communication';
+import { GetRoomSessionManager, GetSessionDataManager } from '@octane/session';
+import { Vector3d } from '@octane/utils';
+import { FloorHeightMapMessageParser } from '@octane/communication';
 import { GetRoomEngine } from './GetRoomEngine';
 import { RoomVariableEnum } from './RoomVariableEnum';
 import { ObjectRoomMapUpdateMessage } from './messages';
@@ -73,13 +151,16 @@ export class RoomMessageHandler
             new FurnitureFloorAddEvent(this.onFurnitureFloorAddEvent.bind(this)),
             new FurnitureFloorEvent(this.onFurnitureFloorEvent.bind(this)),
             new FurnitureFloorRemoveEvent(this.onFurnitureFloorRemoveEvent.bind(this)),
+            new ObjectRemoveMultipleEvent(this.onObjectRemoveMultipleEvent.bind(this)),
             new FurnitureFloorUpdateEvent(this.onFurnitureFloorUpdateEvent.bind(this)),
             new FurnitureWallAddEvent(this.onFurnitureWallAddEvent.bind(this)),
             new FurnitureWallEvent(this.onFurnitureWallEvent.bind(this)),
             new FurnitureWallRemoveEvent(this.onFurnitureWallRemoveEvent.bind(this)),
+            new ItemRemoveMultipleEvent(this.onItemRemoveMultipleEvent.bind(this)),
             new FurnitureWallUpdateEvent(this.onFurnitureWallUpdateEvent.bind(this)),
             new FurnitureDataEvent(this.onFurnitureDataEvent.bind(this)),
             new ItemDataUpdateMessageEvent(this.onItemDataUpdateMessageEvent.bind(this)),
+            new ItemsStateUpdateEvent(this.onItemsStateUpdateEvent.bind(this)),
             new OneWayDoorStatusMessageEvent(this.onOneWayDoorStatusMessageEvent.bind(this)),
             new AreaHideMessageEvent(this.onAreaHideMessageEvent.bind(this)),
             new ConfInvisStateMessageEvent(this.onConfInvisStateMessageEvent.bind(this)),
@@ -87,7 +168,7 @@ export class RoomMessageHandler
             new RoomUnitEffectEvent(this.onRoomUnitEffectEvent.bind(this)),
             new RoomUnitEvent(this.onRoomUnitEvent.bind(this)),
             new RoomUnitExpressionEvent(this.onRoomUnitExpressionEvent.bind(this)),
-            new RoomUnitHabbiconEvent(this.onRoomUnitHabbiconEvent.bind(this)),
+            new RoomUseHabbiconEvent(this.onRoomUseHabbiconEvent.bind(this)),
             new RoomUnitStickerEvent(this.onRoomUnitStickerEvent.bind(this)),
             new RoomUnitHandItemEvent(this.onRoomUnitHandItemEvent.bind(this)),
             new RoomUnitIdleEvent(this.onRoomUnitIdleEvent.bind(this)),
@@ -533,14 +614,17 @@ export class RoomMessageHandler
 
         if(!parser || !parser.itemIds.length) return;
 
+        const category = (parser.kind === WiredFurniMoveStyleParser.KIND_UNIT) ? RoomObjectCategory.UNIT : RoomObjectCategory.FLOOR;
+
         for(const itemId of parser.itemIds)
         {
-            const object = this._roomEngine.getRoomObject(this._currentRoomId, itemId, RoomObjectCategory.FLOOR);
+            const object = this._roomEngine.getRoomObject(this._currentRoomId, itemId, category);
 
             if(!object || !object.model) continue;
 
             object.model.setValue(RoomObjectVariable.FURNITURE_MOVE_STYLE, parser.style);
             object.model.setValue(RoomObjectVariable.FURNITURE_MOVE_STYLE_INTENSITY, parser.intensity);
+            object.model.setValue(RoomObjectVariable.FURNITURE_MOVE_OVERSHOOT, parser.overshoot);
         }
     }
 
@@ -928,6 +1012,71 @@ export class RoomMessageHandler
             this._roomEngine.removeRoomObjectFloor(this._currentRoomId, parser.itemId, (parser.isExpired) ? -1 : parser.userId, true);
             this.applyAreaHideStateToRoomObjects();
         }
+    }
+
+    /**
+     * `ObjectRemoveMultiple` (1451). The official
+     * `class_1902.onObjectRemoveMultiple` disposes every floor object of the
+     * batch and refreshes the tile object map once at the end, instead of once
+     * per item as the single remove does.
+     */
+    private onObjectRemoveMultipleEvent(event: ObjectRemoveMultipleEvent): void
+    {
+        if(!(event instanceof ObjectRemoveMultipleEvent) || !event.connection || !this._roomEngine) return;
+
+        const parser = event.getParser();
+
+        if(!parser) return;
+
+        for(const itemId of parser.ids)
+        {
+            this._activeConfInvisHiddenItemIds.delete(itemId);
+            this._activeAreaHideControllers.delete(itemId);
+            this._roomEngine.removeRoomObjectFloor(this._currentRoomId, itemId, parser.pickerId, true);
+        }
+
+        this._roomEngine.refreshTileObjectMap(this._currentRoomId, 'RoomMessageHandler.onObjectRemoveMultipleEvent()');
+        this.applyAreaHideStateToRoomObjects();
+    }
+
+    /**
+     * `ItemRemoveMultiple` (2204), the wall-item twin of the batch above
+     * (`class_1902.onItemRemoveMultiple`).
+     */
+    private onItemRemoveMultipleEvent(event: ItemRemoveMultipleEvent): void
+    {
+        if(!(event instanceof ItemRemoveMultipleEvent) || !event.connection || !this._roomEngine) return;
+
+        const parser = event.getParser();
+
+        if(!parser) return;
+
+        for(const itemId of parser.itemIds) this._roomEngine.removeRoomObjectWall(this._currentRoomId, itemId, parser.pickerId);
+
+        this.applyAreaHideStateToWallObjects();
+    }
+
+    /**
+     * `ItemsStateUpdate` (3697): the batched form of the single wall-item data
+     * update (`class_1902.onItemsStateUpdate`).
+     */
+    private onItemsStateUpdateEvent(event: ItemsStateUpdateEvent): void
+    {
+        if(!(event instanceof ItemsStateUpdateEvent) || !event.connection || !this._roomEngine) return;
+
+        const parser = event.getParser();
+
+        if(!parser) return;
+
+        const updatedIds: number[] = [];
+
+        for(const item of parser.items)
+        {
+            this._roomEngine.updateRoomObjectWallItemData(this._currentRoomId, item.id, item.itemData);
+            updatedIds.push(item.id);
+        }
+
+        if(updatedIds.length) this.applyAreaHideStateToWallObjects(updatedIds);
     }
 
     private onFurnitureFloorUpdateEvent(event: FurnitureFloorUpdateEvent): void
@@ -1433,9 +1582,9 @@ export class RoomMessageHandler
         this._roomEngine.updateRoomObjectUserAction(this._currentRoomId, event.getParser().unitId, RoomObjectVariable.FIGURE_EXPRESSION, event.getParser().expression);
     }
 
-    private onRoomUnitHabbiconEvent(event: RoomUnitHabbiconEvent): void
+    private onRoomUseHabbiconEvent(event: RoomUseHabbiconEvent): void
     {
-        if(!(event instanceof RoomUnitHabbiconEvent) || !event.connection || !this._roomEngine) return;
+        if(!(event instanceof RoomUseHabbiconEvent) || !event.connection || !this._roomEngine) return;
 
         this._roomEngine.updateRoomObjectUserAction(this._currentRoomId, event.getParser().unitId, RoomObjectVariable.FIGURE_HABBICON, event.getParser().habbiconId);
     }
@@ -1550,7 +1699,8 @@ export class RoomMessageHandler
                     sessionStorage.setItem('nitro.session.lastPosX', status.x.toString());
                     sessionStorage.setItem('nitro.session.lastPosY', status.y.toString());
                 }
-                catch(e) { /* ignore */ }
+                catch (e)
+                { /* ignore */ }
             }
 
             let isPosture = true;

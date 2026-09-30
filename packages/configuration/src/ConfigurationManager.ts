@@ -1,4 +1,4 @@
-﻿import { NitroLogger, NitroVersion, parseConfigJsonFromResponse } from '@nitrots/utils';
+﻿import { OctaneLogger, OctaneVersion, parseConfigJsonFromResponse } from '@octane/utils';
 import { IConfigurationManager } from './IConfigurationManager';
 
 export class ConfigurationManager implements IConfigurationManager
@@ -9,7 +9,7 @@ export class ConfigurationManager implements IConfigurationManager
 
     constructor()
     {
-        NitroVersion.sayHello();
+        OctaneVersion.sayHello();
     }
 
     public async init(): Promise<void>
@@ -21,21 +21,21 @@ export class ConfigurationManager implements IConfigurationManager
     {
         try
         {
-            this.resetConfiguration();
-
             const defaultConfig = this.getDefaultConfig();
 
-            if(!defaultConfig) throw new Error('Missing NitroConfig: make sure window.NitroConfig is defined in index.html');
+            if(!defaultConfig) throw new Error('Missing OctaneConfig: make sure window.OctaneConfig is defined in index.html');
 
             this.parseConfiguration(defaultConfig, true);
 
             const configurationUrls = this.getValue<string[]>('config.urls').slice();
 
-            if(!configurationUrls || !configurationUrls.length) throw new Error('No config.urls defined in NitroConfig — expected an array like ["/renderer-config.json", "/ui-config.json"]');
+            if(!configurationUrls || !configurationUrls.length) throw new Error('No config.urls defined in OctaneConfig — expected an array like ["/renderer-config.json", "/ui-config.json"]');
+
+            const documents: any[] = [];
 
             for(const url of configurationUrls)
             {
-                if(!url || !url.length) return;
+                if(!url || !url.length) break;
 
                 let response: Response;
 
@@ -43,7 +43,7 @@ export class ConfigurationManager implements IConfigurationManager
                 {
                     response = await fetch(url);
                 }
-                catch(fetchError)
+                catch (fetchError)
                 {
                     throw new Error(`Failed to fetch config "${ url }" — check that the file exists and the server is reachable (${ fetchError.message })`);
                 }
@@ -56,13 +56,18 @@ export class ConfigurationManager implements IConfigurationManager
                 {
                     json = await parseConfigJsonFromResponse(response, url);
                 }
-                catch(parseError)
+                catch (parseError)
                 {
                     throw new Error(`Invalid config "${ url }" — JSON/JSONC parse failed. JSONC allows comments and trailing commas (${ parseError.message })`);
                 }
 
-                this.parseConfiguration(json);
+                documents.push(json);
             }
+
+            this.resetConfiguration();
+            this.parseConfiguration(defaultConfig, true);
+
+            for(const json of documents) this.parseConfiguration(json);
         }
 
         catch (err)
@@ -107,7 +112,7 @@ export class ConfigurationManager implements IConfigurationManager
 
         catch (e)
         {
-            NitroLogger.error(e.stack);
+            OctaneLogger.error(e.stack);
 
             return false;
         }
@@ -152,7 +157,7 @@ export class ConfigurationManager implements IConfigurationManager
 
             this._missingKeys.push(key);
 
-            NitroLogger.warn(`Missing configuration key: ${key}`);
+            OctaneLogger.warn(`Missing configuration key: ${key}`);
 
             existing = value;
         }
@@ -187,7 +192,7 @@ export class ConfigurationManager implements IConfigurationManager
 
     public getDefaultConfig(): { [index: string]: any }
     {
-        return window.NitroConfig;
+        return window.OctaneConfig;
     }
 
     public get definitions(): Map<string, unknown>

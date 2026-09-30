@@ -1,8 +1,32 @@
-import { IMessageComposer } from '@nitrots/api';
+import { IMessageComposer } from '@octane/api';
 
 export class SendMessengerMessageComposer implements IMessageComposer<[ number, number, number, number, string, string, number ]>
 {
-    constructor(private conversationId: number, private recipientId: number, private confirmationId: number, private type: number, private message: string, private metadata: string = '', private replyToMessageId: number = 0) {}
-    public getMessageArray(): [ number, number, number, number, string, string, number ] { return [ this.conversationId, this.recipientId, this.confirmationId, this.type, this.message, this.metadata, this.replyToMessageId ]; }
-    public dispose(): void { return; }
+    constructor(
+        private conversationId: number,
+        private recipientId: number,
+        private confirmationId: number,
+        private type: number,
+        private message: string,
+        private metadata: string = '',
+        private replyToMessageId: number = 0)
+    {}
+
+    public getMessageArray(): [ number, number, number, number, string, string, number ]
+    {
+        return [
+            this.conversationId,
+            this.recipientId,
+            this.confirmationId,
+            this.type,
+            this.message,
+            this.metadata,
+            this.replyToMessageId
+        ];
+    }
+
+    public dispose(): void
+    {
+        return;
+    }
 }

@@ -1,6 +1,6 @@
-import { AvatarDirectionAngle, AvatarFigurePartType, AvatarScaleType, GeometryType, IActiveActionData, IAvatarImage, IGraphicAsset } from '@nitrots/api';
-import { GraphicAsset } from '@nitrots/assets';
-import { GetRenderer, GetTickerTime } from '@nitrots/utils';
+import { AvatarDirectionAngle, AvatarFigurePartType, AvatarScaleType, GeometryType, IActiveActionData, IAvatarImage, IGraphicAsset } from '@octane/api';
+import { GraphicAsset } from '@octane/assets';
+import { GetRenderer, GetTexturePool, GetTickerTime } from '@octane/utils';
 import { Container, Matrix, Point, Rectangle, RenderTexture, Sprite, Texture } from 'pixi.js';
 import { AvatarImageBodyPartContainer } from '../AvatarImageBodyPartContainer';
 import { AvatarImagePartContainer } from '../AvatarImagePartContainer';
@@ -16,6 +16,9 @@ import { ImageData } from './ImageData';
 export class AvatarImageCache
 {
     private static DEFAULT_MAX_CACHE_STORAGE_TIME_MS: number = 60000;
+    // Shared read-only defaults for the per-frame hot path — never mutate.
+    private static EMPTY_REMOVE_DATA: string[] = [];
+    private static EMPTY_ITEMS: Map<string, string> = new Map();
 
     private _structure: AvatarStructure;
     private _avatar: IAvatarImage;
@@ -25,7 +28,8 @@ export class AvatarImageCache
     private _canvas: AvatarCanvas;
     private _disposed: boolean;
     private _geometryType: string;
-	private _defaultAction: string = 'std';
+    private _hasAnimatedContent: boolean = false;
+    private _defaultAction: string = 'std';
     private _unionImages: ImageData[];
     private _matrix: Matrix;
     private _fallbackAssets: Map<string, IGraphicAsset>;
@@ -60,7 +64,7 @@ export class AvatarImageCache
             {
                 if(!asset) continue;
 
-                if(asset.texture instanceof RenderTexture) asset.texture.destroy(true);
+                if(asset.texture instanceof RenderTexture) GetTexturePool().putTexture(asset.texture);
 
                 asset.recycle();
             }
@@ -161,7 +165,7 @@ export class AvatarImageCache
 
             this._geometryType = geometryType;
             this._canvas = null;
-			this._defaultAction = (geometryType === GeometryType.HORIZONTAL) ? 'lay' : 'std';
+            this._defaultAction = (geometryType === GeometryType.HORIZONTAL) ? 'lay' : 'std';
 
             return;
         }
@@ -170,14 +174,12 @@ export class AvatarImageCache
 
         this._geometryType = geometryType;
         this._canvas = null;
-		this._defaultAction = (geometryType === GeometryType.HORIZONTAL) ? 'lay' : 'std';
+        this._defaultAction = (geometryType === GeometryType.HORIZONTAL) ? 'lay' : 'std';
     }
 
     public getImageContainer(key: string, frameNumber: number, forceRefresh: boolean = false): AvatarImageBodyPartContainer
     {
-        const bodyPartCache = this.getBodyPartCache(key) || new AvatarImageBodyPartCache();
-
-        this._cache.set(key, bodyPartCache);
+        const bodyPartCache = this.getBodyPartCache(key);
 
         let direction = bodyPartCache.getDirection();
         let action = bodyPartCache.getAction();
@@ -186,9 +188,11 @@ export class AvatarImageCache
         if(action.definition.startFromFrameZero) adjustedFrameCount -= action.startFrame;
 
         let adjustedAction = action;
-        let removeData: string[] = [];
-        let items: Map<string, string> = new Map();
+        let removeData: string[] = AvatarImageCache.EMPTY_REMOVE_DATA;
+        let items: Map<string, string> = AvatarImageCache.EMPTY_ITEMS;
 
+        // NOT a shared scratch: the (cached) image container stores this
+        // Point by reference via its offset setter.
         const positionOffset = new Point();
 
         if(action.definition.isAnimation)
@@ -247,6 +251,19 @@ export class AvatarImageCache
             actionCache.updateDirectionCache(direction, directionCache);
         }
 
+        if(!this._hasAnimatedContent)
+        {
+            for(const part of directionCache.getPartList())
+            {
+                if(part.hasMultipleStaticFrames)
+                {
+                    this._hasAnimatedContent = true;
+
+                    break;
+                }
+            }
+        }
+
         let imageContainer = directionCache.getImageContainer(adjustedFrameCount);
 
         if(!imageContainer || forceRefresh)
@@ -273,6 +290,11 @@ export class AvatarImageCache
         imageContainer.offset = positionOffset;
 
         return imageContainer;
+    }
+
+    public get hasAnimatedContent(): boolean
+    {
+        return this._hasAnimatedContent;
     }
 
     public getBodyPartCache(key: string): AvatarImageBodyPartCache
@@ -463,7 +485,7 @@ export class AvatarImageCache
         const halfWidth = Math.max(1, Math.round(largeAsset.width / 2));
         const halfHeight = Math.max(1, Math.round(largeAsset.height / 2));
 
-        const renderTexture = RenderTexture.create({ width: halfWidth, height: halfHeight, resolution: 1 });
+        const renderTexture = GetTexturePool().getTexture(halfWidth, halfHeight);
         const sprite = new Sprite(source);
 
         sprite.width = halfWidth;

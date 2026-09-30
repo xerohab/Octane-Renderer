@@ -1,4 +1,4 @@
-import { IMessageComposer } from '@nitrots/api';
+import { IMessageComposer } from '@octane/api';
 
 export class HotelViewLandingVoteComposer implements IMessageComposer<number[]>
 {
@@ -9,6 +9,12 @@ export class HotelViewLandingVoteComposer implements IMessageComposer<number[]>
         this._data = [slotId, optionId];
     }
 
-    public getMessageArray(): number[] { return this._data; }
-    public dispose(): void { return; }
+    public getMessageArray(): number[]
+    {
+        return this._data;
+    }
+    public dispose(): void
+    {
+        return;
+    }
 }

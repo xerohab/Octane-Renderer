@@ -1,4 +1,4 @@
-import { AvatarDirectionAngle, IActionDefinition, IActiveActionData, IAssetAnimation, IAssetManager, IAvatarFigureContainer, IAvatarImage, IAvatarRenderManager, IFigureData, IFigurePartSet, IPartColor, IStructureData } from '@nitrots/api';
+import { AvatarDirectionAngle, IActionDefinition, IActiveActionData, IAssetAnimation, IAssetManager, IAvatarFigureContainer, IAvatarImage, IAvatarRenderManager, IFigureData, IFigurePartSet, IPartColor, IStructureData } from '@octane/api';
 import { Point } from 'pixi.js';
 import { AvatarImagePartContainer } from './AvatarImagePartContainer';
 import { AvatarRenderManager } from './AvatarRenderManager';
@@ -18,6 +18,7 @@ export class AvatarStructure
     private _mandatorySetTypeIds: { [index: string]: { [index: number]: string[] } };
     private _actionManager: AvatarActionManager;
     private _defaultAction: IActionDefinition;
+    private _figurePartFrameCounts: Map<string, number> = new Map();
 
     constructor(renderManager: AvatarRenderManager)
     {
@@ -332,7 +333,8 @@ export class AvatarStructure
 
         if(!action) return [];
 
-        const activePartTypes = this._partSetsData.getActiveParts(action.definition);
+        let activePartTypes = this._partSetsData.getActiveParts(action.definition);
+        let activePartTypesCopied = false;
         const partContainers: AvatarImagePartContainer[] = [];
         let defaultFrames: any[] = [0];
         const animationAction = this._animationData.getAction(action.definition);
@@ -356,6 +358,12 @@ export class AvatarStructure
                         {
                             for(const dynamicPart of geometryBodyPart.getDynamicParts(avatar))
                             {
+                                if(!activePartTypesCopied)
+                                {
+                                    activePartTypes = activePartTypes.slice();
+                                    activePartTypesCopied = true;
+                                }
+
                                 activePartTypes.push(dynamicPart.id);
                             }
                         }
@@ -369,8 +377,6 @@ export class AvatarStructure
         const mainAction = avatar?.getMainAction?.();
         const isSittingPosture = (mainAction?.definition?.assetPartDefinition === 'sit')
             || (action.definition.assetPartDefinition === 'sit');
-        // Effect 77 = "Riding". While in the saddle the companion/buddy ('pt') part
-        // is hidden the same way it is while sitting.
         const isRidingPosture = (avatar?.getEffectId?.() === 77);
         const hidePetPart = isSittingPosture || isRidingPosture;
 
@@ -447,12 +453,12 @@ export class AvatarStructure
                                     }
                                     else
                                     {
-                                        animationFrames = defaultFrames;
+                                        animationFrames = this.getFigurePartFrames(action.definition.assetPartDefinition, figurePart.type, figurePart.id, direction, defaultFrames);
                                     }
                                 }
                                 else
                                 {
-                                    animationFrames = defaultFrames;
+                                    animationFrames = this.getFigurePartFrames(action.definition.assetPartDefinition, figurePart.type, figurePart.id, direction, defaultFrames);
                                 }
 
                                 actionDefinition = action.definition;
@@ -615,6 +621,31 @@ export class AvatarStructure
         }
 
         return sortedContainers;
+    }
+
+    private getFigurePartFrames(assetPartDefinition: string, partType: string, partId: number, direction: number, defaultFrames: any[]): any[]
+    {
+        if(defaultFrames && (defaultFrames.length > 1)) return defaultFrames;
+
+        const assetDirection = ((direction > 3) && (direction < 7)) ? (6 - direction) : direction;
+        const key = `${ assetPartDefinition }_${ partType }_${ partId }_${ assetDirection }`;
+
+        let count = this._figurePartFrameCounts.get(key);
+
+        if(count === undefined)
+        {
+            const baseName = `h_${ assetPartDefinition }_${ partType }_${ partId }_${ assetDirection }_`;
+
+            if(!this._renderManager.getAssetByName(`${ baseName }0`)) return defaultFrames;
+
+            count = 1;
+
+            while((count < 24) && this._renderManager.getAssetByName(`${ baseName }${ count }`)) count++;
+
+            this._figurePartFrameCounts.set(key, count);
+        }
+
+        return ((count > 1) ? this.getPopulatedArray(count) : defaultFrames);
     }
 
     private getPopulatedArray(count: number): number[]

@@ -1,5 +1,4 @@
 import { AutoDetectOptions, Renderer, Texture, autoDetectRenderer } from 'pixi.js';
-import { GetDesiredScaleMode } from './DprRenderingMode';
 
 let renderer: Renderer = null;
 
@@ -36,16 +35,6 @@ const patchGlTextureSystem = (r: Renderer): void =>
             if(!source || source.destroyed || !source.style)
             {
                 source = Texture.EMPTY.source;
-            }
-            else if(!source.nitroFixedScaleMode)
-            {
-                const scaleMode = GetDesiredScaleMode();
-
-                if(source.style.scaleMode !== scaleMode)
-                {
-                    source.style.scaleMode = scaleMode;
-                    source.style.update();
-                }
             }
 
             return origBindSource.call(this, source, location);
@@ -91,12 +80,12 @@ const patchResizeSkip = (r: Renderer): void =>
         source.resizeCanvas?.();
         source.emit('resize', source);
 
-        // Keep Pixi's screen rectangle in logical/CSS pixels.
-        // source.width/source.height describe the backing render surface and can
-        // differ from the logical viewport when DPR / browser zoom is not 1.
-        // Overwriting view.screen with those values makes room/camera sizing
-        // depend on DPR (for example 100% vs 80% browser zoom on a 4K display).
-    }) as typeof r.resize;
+        if(view.screen)
+        {
+            view.screen.width = source.width;
+            view.screen.height = source.height;
+        }
+    });
 };
 
 export const PrepareRenderer = async (options: Partial<AutoDetectOptions>): Promise<Renderer> =>

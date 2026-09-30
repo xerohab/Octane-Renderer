@@ -41,7 +41,7 @@ export const decodeStaticImage = async (
     {
         imageSource = await dependencies.decodeNative(bytes, mimeType, source);
     }
-    catch(nativeError)
+    catch (nativeError)
     {
         if(format !== 'webp' && format !== 'avif') throw nativeError;
 
@@ -59,7 +59,7 @@ export const decodeStaticImage = async (
 
     if(!texture) throw new Error(`Decoded image "${ source }" did not create a Pixi texture`);
     if(texture.source) texture.source.scaleMode = 'linear';
-    if(texture.source) (texture.source as any).nitroFixedScaleMode = true;
+    if(texture.source) (texture.source as any).octaneFixedScaleMode = true;
 
     return {
         texture,
@@ -71,7 +71,9 @@ export const decodeStaticImage = async (
 
 export const decodeNativeBrowserImage = async (bytes: Uint8Array, mimeType: string, source: string): Promise<NativeImageSource> =>
 {
-    const blob = new Blob([ Uint8Array.from(bytes) ], { type: mimeType });
+    // The Blob constructor copies the bytes it is given and honours a view's offset and length,
+    // so copying the image first only walks every byte a second time before the browser can start.
+    const blob = new Blob([ bytes as Uint8Array<ArrayBuffer> ], { type: mimeType });
     let bitmapFailure: unknown = null;
 
     if(typeof createImageBitmap === 'function')
@@ -84,7 +86,7 @@ export const decodeNativeBrowserImage = async (bytes: Uint8Array, mimeType: stri
 
             return bitmap;
         }
-        catch(error)
+        catch (error)
         {
             bitmapFailure = error;
         }

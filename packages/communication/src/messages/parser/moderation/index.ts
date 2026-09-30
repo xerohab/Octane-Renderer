@@ -26,3 +26,4 @@ export * from './RoomVisitsMessageParser';
 export * from './UserBannedMessageParser';
 export * from './UserChatlogData';
 export * from './UserChatlogMessageParser';
+export * from './SanctionBotProfilesParser';

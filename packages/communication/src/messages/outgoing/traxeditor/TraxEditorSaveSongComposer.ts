@@ -1,4 +1,4 @@
-import { IMessageComposer } from '@nitrots/api';
+import { IMessageComposer } from '@octane/api';
 
 export class TraxEditorSaveSongComposer implements IMessageComposer<[ number, string, string ]>
 {
@@ -9,6 +9,12 @@ export class TraxEditorSaveSongComposer implements IMessageComposer<[ number, st
         this._data = [ songId, name, data ];
     }
 
-    public getMessageArray(): [ number, string, string ] { return this._data; }
-    public dispose(): void { return; }
+    public getMessageArray(): [ number, string, string ]
+    {
+        return this._data;
+    }
+    public dispose(): void
+    {
+        return;
+    }
 }

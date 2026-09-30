@@ -1,4 +1,4 @@
-import { IMessageComposer } from '@nitrots/api';
+import { IMessageComposer } from '@octane/api';
 
 export class SnowWarGetAllTimeFriendsLeaderboardComposer implements IMessageComposer<ConstructorParameters<typeof SnowWarGetAllTimeFriendsLeaderboardComposer>>
 {
@@ -9,6 +9,12 @@ export class SnowWarGetAllTimeFriendsLeaderboardComposer implements IMessageComp
         this._data = [ gameTypeId, startRank, direction, viewSize, windowSize ];
     }
 
-    public getMessageArray() { return this._data; }
-    public dispose(): void { this._data = null; }
+    public getMessageArray()
+    {
+        return this._data;
+    }
+    public dispose(): void
+    {
+        this._data = null;
+    }
 }

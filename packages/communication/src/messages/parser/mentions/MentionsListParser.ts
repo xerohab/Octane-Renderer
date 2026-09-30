@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 import { MentionListItem } from './MentionListItem';
 
 export class MentionsListParser implements IMessageParser
@@ -23,5 +23,8 @@ export class MentionsListParser implements IMessageParser
         return true;
     }
 
-    public get mentions(): MentionListItem[] { return this._mentions; }
+    public get mentions(): MentionListItem[]
+    {
+        return this._mentions;
+    }
 }

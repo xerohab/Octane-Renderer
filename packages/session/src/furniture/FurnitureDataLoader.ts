@@ -1,7 +1,7 @@
-import { FurnitureType, IFurnitureData } from '@nitrots/api';
-import { GetConfiguration } from '@nitrots/configuration';
-import { GetLocalizationManager } from '@nitrots/localization';
-import { loadGamedata } from '@nitrots/utils';
+import { FurnitureType, IFurnitureData } from '@octane/api';
+import { GetConfiguration } from '@octane/configuration';
+import { GetLocalizationManager } from '@octane/localization';
+import { loadGamedata } from '@octane/utils';
 import { FurnitureData } from './FurnitureData';
 
 export class FurnitureDataLoader
@@ -27,7 +27,7 @@ export class FurnitureDataLoader
         {
             responseData = await loadGamedata(url);
         }
-        catch(err)
+        catch (err)
         {
             throw new Error(`Could not load furniture data from "${ url }" — check "furnidata.url" in renderer-config.json (${ err?.message || err })`);
         }
@@ -50,7 +50,7 @@ export class FurnitureDataLoader
         {
             responseData = await loadGamedata(url);
         }
-        catch(err)
+        catch (err)
         {
             return [];
         }
@@ -101,7 +101,10 @@ export class FurnitureDataLoader
             const hasColorIndex = (classSplit.length > 1);
             const allowStack = this.resolveBooleanFlag(furniture.allowstack, furniture.allow_stack, furniture.allowStack);
 
-            const furnitureData = new FurnitureData(FurnitureType.FLOOR, furniture.id, furniture.classname, className, furniture.category, furniture.name, furniture.description, furniture.revision, furniture.xdim, furniture.ydim, 0, colors, hasColorIndex, colorIndex, furniture.adurl, furniture.offerid, furniture.buyout, furniture.rentofferid, furniture.rentbuyout, furniture.bc, furniture.customparams, furniture.specialtype, allowStack, furniture.canstandon, furniture.cansiton, furniture.canlayon, furniture.excludeddynamic, furniture.furniline, furniture.environment, furniture.rare);
+            const furnitureData = new FurnitureData(FurnitureType.FLOOR, furniture.id, furniture.classname, className, furniture.category, furniture.name, furniture.description, furniture.revision, furniture.xdim, furniture.ydim, 0, colors, hasColorIndex, colorIndex, furniture.adurl, furniture.offerid, furniture.buyout, furniture.rentofferid, furniture.rentbuyout, furniture.bc, furniture.customparams, furniture.specialtype, allowStack, furniture.canstandon, furniture.cansiton, furniture.canlayon, furniture.excludeddynamic, furniture.furniline, furniture.environment, furniture.rare,
+                furniture.canputstuffon == null ? undefined : this.resolveBooleanFlag(furniture.canputstuffon),
+                furniture.height == null || !Number.isFinite(Number(furniture.height)) ? undefined : Number(furniture.height),
+                furniture.tradeable == null ? undefined : this.resolveBooleanFlag(furniture.tradeable));
 
             this._floorItems.set(furnitureData.id, furnitureData);
 
@@ -124,7 +127,10 @@ export class FurnitureDataLoader
             if(!furniture) continue;
 
             const allowStack = this.resolveBooleanFlag(furniture.allowstack, furniture.allow_stack, furniture.allowStack);
-            const furnitureData = new FurnitureData(FurnitureType.WALL, furniture.id, furniture.classname, furniture.classname, furniture.category, furniture.name, furniture.description, furniture.revision, 0, 0, 0, null, false, 0, furniture.adurl, furniture.offerid, furniture.buyout, furniture.rentofferid, furniture.rentbuyout, furniture.bc, null, furniture.specialtype, allowStack, false, false, false, furniture.excludeddynamic, furniture.furniline, furniture.environment, furniture.rare);
+            const furnitureData = new FurnitureData(FurnitureType.WALL, furniture.id, furniture.classname, furniture.classname, furniture.category, furniture.name, furniture.description, furniture.revision, 0, 0, 0, null, false, 0, furniture.adurl, furniture.offerid, furniture.buyout, furniture.rentofferid, furniture.rentbuyout, furniture.bc, null, furniture.specialtype, allowStack, false, false, false, furniture.excludeddynamic, furniture.furniline, furniture.environment, furniture.rare,
+                furniture.canputstuffon == null ? undefined : this.resolveBooleanFlag(furniture.canputstuffon),
+                furniture.height == null || !Number.isFinite(Number(furniture.height)) ? undefined : Number(furniture.height),
+                furniture.tradeable == null ? undefined : this.resolveBooleanFlag(furniture.tradeable));
 
             this._wallItems.set(furnitureData.id, furnitureData);
 

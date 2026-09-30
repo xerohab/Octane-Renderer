@@ -1,8 +1,14 @@
-import { IMessageComposer } from '@nitrots/api';
+import { IMessageComposer } from '@octane/api';
 
 export class SoundboardRequestSettingsComposer implements IMessageComposer<[]>
 {
-    public getMessageArray(): [] { return []; }
+    public getMessageArray(): []
+    {
+        return [];
+    }
 
-    public dispose(): void { return; }
+    public dispose(): void
+    {
+        return;
+    }
 }

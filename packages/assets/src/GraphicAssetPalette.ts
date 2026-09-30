@@ -1,5 +1,5 @@
-import { IGraphicAssetPalette } from '@nitrots/api';
-import { GetRenderer } from '@nitrots/utils';
+import { IGraphicAssetPalette } from '@octane/api';
+import { GetRenderer } from '@octane/utils';
 import { Texture } from 'pixi.js';
 
 export class GraphicAssetPalette implements IGraphicAssetPalette
@@ -46,9 +46,8 @@ export class GraphicAssetPalette implements IGraphicAssetPalette
 
         ctx.putImageData(imageData, 0, 0);
 
-        const newTexture = Texture.from(canvas);
+        const newTexture = Texture.from(canvas, true);
 
-        //@ts-ignore
         newTexture.source.hitMap = imageData.data;
 
         return newTexture;

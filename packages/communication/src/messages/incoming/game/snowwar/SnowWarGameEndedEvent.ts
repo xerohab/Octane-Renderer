@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { SnowWarGameEndedParser } from '../../../parser';
 
 export class SnowWarGameEndedEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class SnowWarGameEndedEvent extends MessageEvent implements IMessageEvent
 
     public getParser(): SnowWarGameEndedParser
     {
-        return this.parser as SnowWarGameEndedParser;
+        return this.parser;
     }
 }

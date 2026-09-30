@@ -1,7 +1,8 @@
-import { AlphaTolerance, IGraphicAsset, IObjectVisualizationData, IRoomGeometry, IRoomObjectSprite, RoomObjectVariable, RoomObjectVisualizationType } from '@nitrots/api';
-import { ChooserSelectionFilter } from '@nitrots/utils';
+import { AlphaTolerance, IGraphicAsset, IObjectVisualizationData, IRoomGeometry, IRoomObjectSprite, IVector3D, RoomObjectVariable, RoomObjectVisualizationType } from '@octane/api';
+import { ChooserSelectionFilter, OctaneLogger, Vector3d } from '@octane/utils';
 import { BLEND_MODES, Filter, Texture } from 'pixi.js';
 import { RoomObjectSpriteVisualization } from '../RoomObjectSpriteVisualization';
+import { IWindowReflectionUnitLayer, RoomWindowReflectionState } from '../RoomWindowReflectionState';
 import { ColorData, LayerData } from '../data';
 import { FurnitureVisualizationData } from './FurnitureVisualizationData';
 import { composeFurnitureAlphaMultiplier, furnitureAlphaTolerance } from './WiredOpacityVisualizationPolicy';
@@ -43,6 +44,9 @@ export class FurnitureVisualization extends RoomObjectSpriteVisualization
     protected _filters: Filter[] = [];
 
     private _animationNumber: number;
+    private _windowReflectionPushed: boolean = false;
+    private _windowReflectionLocation: Vector3d = new Vector3d();
+    private _windowReflectionCenter: Vector3d = new Vector3d();
     private _lookThrough: boolean;
     private _needsLookThroughUpdate: boolean;
     private _wiredClickThrough: boolean;
@@ -101,6 +105,13 @@ export class FurnitureVisualization extends RoomObjectSpriteVisualization
 
     public dispose(): void
     {
+        if(this._windowReflectionPushed && this.object)
+        {
+            RoomWindowReflectionState.removeUnit(this.object.instanceId, this.object.model?.getValue<string>(RoomObjectVariable.OBJECT_ROOM_ID));
+
+            this._windowReflectionPushed = false;
+        }
+
         super.dispose();
 
         this._data = null;
@@ -157,10 +168,10 @@ export class FurnitureVisualization extends RoomObjectSpriteVisualization
         this._cacheScale = scale;
         this._cacheSize = this.getValidSize(scale);
 
-        if (typeof window !== 'undefined' && (window as unknown as { NitroFurniSizeDebug?: boolean }).NitroFurniSizeDebug)
+        if(typeof window !== 'undefined' && (window as unknown as { OctaneFurniSizeDebug?: boolean }).OctaneFurniSizeDebug)
         {
             const note = scale === 32 ? (this._cacheSize === 32 ? ' ✓ size-32' : ' fallback -> size-' + this._cacheSize) : '';
-            console.log(`[FurniSize] ${this._type}: geometry ${scale} -> sprite size ${this._cacheSize}${note}`);
+            OctaneLogger.log(`[FurniSize] ${this._type}: geometry ${scale} -> sprite size ${this._cacheSize}${note}`);
         }
 
         this.setLayerCount(((this._data && this._data.getLayerCount(scale)) || 0) + this.getAdditionalLayerCount());
@@ -203,7 +214,200 @@ export class FurnitureVisualization extends RoomObjectSpriteVisualization
             this._scale = scale;
 
             this.updateSpriteCounter++;
+
+            this.updateWindowReflectionSource();
         }
+        else if(this._windowReflectionPushed)
+        {
+            const location = this.object?.getLocation();
+
+            if(location && ((location.x !== this._windowReflectionLocation.x) || (location.y !== this._windowReflectionLocation.y) || (location.z !== this._windowReflectionLocation.z)))
+            {
+                this.updateWindowReflectionSource();
+            }
+        }
+    }
+
+    protected get pushesWindowReflection(): boolean
+    {
+        return true;
+    }
+
+    private updateWindowReflectionSource(): void
+    {
+        if(!this.object || !this.pushesWindowReflection) return;
+
+        if(this.object.model?.getValue<number>(RoomObjectVariable.FURNITURE_IS_WALL_ITEM) === 1) return;
+
+        const location = this.object.getLocation();
+        const roomId = this.object.model?.getValue<string>(RoomObjectVariable.OBJECT_ROOM_ID);
+
+        let reflectionLocation: IVector3D = location;
+
+        let sizeX = (this.object.model?.getValue<number>(RoomObjectVariable.FURNITURE_SIZE_X) || 1);
+        let sizeY = (this.object.model?.getValue<number>(RoomObjectVariable.FURNITURE_SIZE_Y) || 1);
+
+        if(sizeX < 1) sizeX = 1;
+        if(sizeY < 1) sizeY = 1;
+
+        if((sizeX > 1) || (sizeY > 1))
+        {
+            const angle = (((this.object.getDirection().x % 360) + 360) % 360);
+
+            if((Math.round(angle / 90) % 2) === 1) [sizeX, sizeY] = [sizeY, sizeX];
+
+            this._windowReflectionCenter.assign(location);
+            this._windowReflectionCenter.x += ((sizeX - 1) / 2);
+            this._windowReflectionCenter.y += ((sizeY - 1) / 2);
+
+            reflectionLocation = this._windowReflectionCenter;
+        }
+
+        if(!RoomWindowReflectionState.hasZones || !RoomWindowReflectionState.isNearAnyZone(reflectionLocation, roomId, 1.1))
+        {
+            if(this._windowReflectionPushed)
+            {
+                RoomWindowReflectionState.removeUnit(this.object.instanceId, roomId);
+
+                this._windowReflectionPushed = false;
+            }
+
+            return;
+        }
+
+        const reflectionDebug = (typeof window !== 'undefined' && (window as unknown as { OctaneReflectionDebug?: boolean }).OctaneReflectionDebug === true);
+
+        const layers: IWindowReflectionUnitLayer[] = [];
+        const sources: { name: string; layerId: number; alpha: number }[] = [];
+        const totalSprites = this.totalSprites;
+
+        for(let i = 0; i < totalSprites; i++)
+        {
+            const sprite = this.getSprite(i);
+
+            if(!sprite || !sprite.visible || !sprite.texture || (sprite.texture === Texture.EMPTY)) continue;
+
+            if(sprite.blendMode && (sprite.blendMode !== 'normal')) continue;
+
+            const flipH = !!sprite.flipH;
+            const width = sprite.texture.width;
+            const layerAlpha = (sprite.alpha / 255);
+
+            layers.push({
+                texture: sprite.texture,
+                offsetX: (flipH ? (sprite.offsetX - width) : sprite.offsetX),
+                offsetY: sprite.offsetY,
+                alpha: layerAlpha,
+                flipH
+            });
+
+            sources.push({ name: sprite.name, layerId: i, alpha: layerAlpha });
+        }
+
+        if(!layers.length)
+        {
+            if(this._windowReflectionPushed)
+            {
+                RoomWindowReflectionState.removeUnit(this.object.instanceId, roomId);
+
+                this._windowReflectionPushed = false;
+            }
+
+            return;
+        }
+
+        const worldDirection = this.object.getDirection().x;
+        const layersByDirection = new Map<number, IWindowReflectionUnitLayer[]>();
+
+        if(this._data && (this._scale > 0))
+        {
+            const normals = RoomWindowReflectionState.getZoneNormalsNear(reflectionLocation, roomId, 1.1);
+            const cameraAngle = (Number.isFinite(this._lastCameraAngle) ? this._lastCameraAngle : -135); // engine default camera
+
+            for(const normal of normals)
+            {
+                const mirrorDegrees = RoomWindowReflectionState.reflectDirection(worldDirection, normal.x, normal.y);
+
+                if(layersByDirection.has(mirrorDegrees)) continue;
+
+                const offsetDirection = ((((mirrorDegrees - (cameraAngle + 135)) % 360) + 360) % 360);
+                const exactDirection = (((Math.round(offsetDirection / 45) % 8) + 8) % 8);
+
+                let mirrorDirection = exactDirection;
+                let mirrorLayers = ((exactDirection !== this._direction) ? this.buildMirrorLayers(sources, exactDirection) : null);
+
+                if(!mirrorLayers && (exactDirection !== this._direction))
+                {
+                    mirrorDirection = this._data.getValidDirection(this._scale, offsetDirection);
+
+                    if(mirrorDirection !== this._direction) mirrorLayers = this.buildMirrorLayers(sources, mirrorDirection);
+                }
+
+                if(mirrorLayers) layersByDirection.set(mirrorDegrees, mirrorLayers);
+
+                if(reflectionDebug) OctaneLogger.log(`[Reflection] unit ${this.object.instanceId}: world ${worldDirection}° mirrored across (${normal.x.toFixed(2)}, ${normal.y.toFixed(2)}) -> ${mirrorDegrees}° (sprite dir ${mirrorDirection}, exact ${exactDirection}, live ${this._direction}, ${mirrorLayers ? mirrorLayers.length + ' layers' : 'live layers'})`);
+            }
+        }
+
+        RoomWindowReflectionState.setUnit(this.object.instanceId, layers, layersByDirection, worldDirection, reflectionLocation, location, roomId, sizeX, sizeY);
+
+        this._windowReflectionPushed = true;
+        this._windowReflectionLocation.assign(location);
+    }
+
+    private buildMirrorLayers(sources: { name: string; layerId: number; alpha: number }[], direction: number): IWindowReflectionUnitLayer[]
+    {
+        if(!this._data) return null;
+
+        const result: IWindowReflectionUnitLayer[] = [];
+        const sizeScale = (((this._cacheSize >= 32) && (this._scale > 0)) ? (this._scale / this._cacheSize) : 1);
+
+        for(const source of sources)
+        {
+            const asset = this.getDirectionAsset(source.name, source.layerId, direction);
+
+            if(!asset?.texture || asset.texture.destroyed) return null;
+
+            const flipH = !!asset.flipH;
+            const width = asset.texture.width;
+
+            const offsetX = ((asset.offsetX + this._data.getLayerXOffset(this._scale, direction, source.layerId)) * sizeScale);
+            const offsetY = ((asset.offsetY + this._data.getLayerYOffset(this._scale, direction, source.layerId)) * sizeScale);
+
+            result.push({
+                texture: asset.texture,
+                offsetX: (flipH ? (offsetX - width) : offsetX),
+                offsetY,
+                alpha: source.alpha,
+                flipH
+            });
+        }
+
+        return (result.length ? result : null);
+    }
+
+    private getDirectionAsset(assetName: string, layerId: number, direction: number): IGraphicAsset
+    {
+        if(!assetName || (direction < 0)) return null;
+
+        const parts = assetName.split('_');
+
+        if(parts.length < 5) return null;
+
+        if(isNaN(parseInt(parts[parts.length - 2]))) return null;
+
+        parts[parts.length - 2] = direction.toString();
+
+        let asset = this.getAsset(parts.join('_'), layerId);
+
+        if(!asset)
+        {
+            parts[parts.length - 1] = '0';
+
+            asset = this.getAsset(parts.join('_'), layerId);
+        }
+
+        return asset;
     }
 
     protected updateObject(scale: number, direction: number): boolean
@@ -368,9 +572,14 @@ export class FurnitureVisualization extends RoomObjectSpriteVisualization
                 sprite.posture = this.getPostureForAsset(scale, assetData.source);
                 sprite.clickHandling = this._clickHandling;
 
-                const chooserFilters = (sprite.filters || []).filter(f => f instanceof ChooserSelectionFilter);
+                const currentFilters = sprite.filters;
 
-                sprite.filters = chooserFilters.length > 0 ? [...this._filters, ...chooserFilters] : this._filters;
+                if((currentFilters && currentFilters.length) || this._filters.length)
+                {
+                    const chooserFilters = (currentFilters || []).filter(f => f instanceof ChooserSelectionFilter);
+
+                    sprite.filters = chooserFilters.length > 0 ? [...this._filters, ...chooserFilters] : this._filters;
+                }
             }
             else
             {

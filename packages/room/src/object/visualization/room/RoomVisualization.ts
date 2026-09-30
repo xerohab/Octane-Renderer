@@ -1,5 +1,5 @@
-import { AlphaTolerance, IObjectVisualizationData, IPlaneVisualization, IRoomGeometry, IRoomObjectModel, IRoomObjectSprite, IRoomPlane, RoomObjectSpriteType, RoomObjectVariable } from '@nitrots/api';
-import { ToInt32, Vector3d } from '@nitrots/utils';
+import { AlphaTolerance, IObjectVisualizationData, IPlaneVisualization, IRoomGeometry, IRoomObjectModel, IRoomObjectSprite, IRoomPlane, RoomObjectSpriteType, RoomObjectVariable } from '@octane/api';
+import { ToInt32, Vector3d } from '@octane/utils';
 import { Filter, Rectangle, Texture } from 'pixi.js';
 import { RoomMapData } from '../../RoomMapData';
 import { RoomMapMaskData } from '../../RoomMapMaskData';
@@ -186,9 +186,6 @@ export class RoomVisualization extends RoomObjectSpriteVisualization implements 
             }
         }
 
-        // RoomSpriteCanvas uses this counter as its actual visual-dirty
-        // signal. Do not advance it for a no-op animation tick: static room
-        // planes otherwise force preview texture readbacks every frame.
         if(needsUpdate) this.updateSpriteCounter++;
 
         this.updateModelCounter = objectModel.updateCounter;
@@ -421,6 +418,7 @@ export class RoomVisualization extends RoomObjectSpriteVisualization implements 
                 if(plane)
                 {
                     plane.maskManager = this._data.maskManager;
+                    plane.roomId = this.object.model?.getValue<string>(RoomObjectVariable.OBJECT_ROOM_ID);
 
                     let i = 0;
 
@@ -492,6 +490,13 @@ export class RoomVisualization extends RoomObjectSpriteVisualization implements 
 
             index = (index + 1);
         };
+
+        for(let planeIndex = (this._planes.length - removedCount); planeIndex < this._planes.length; planeIndex++)
+        {
+            const plane = this._planes[planeIndex];
+
+            if(plane) plane.dispose();
+        }
 
         this._planes = this._planes.slice(0, (this._planes.length - removedCount));
         this.createSprites(this._planes.length);

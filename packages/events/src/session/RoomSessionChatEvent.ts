@@ -1,4 +1,4 @@
-import { IRoomSession } from '@nitrots/api';
+import { IRoomSession } from '@octane/api';
 import { RoomSessionEvent } from './RoomSessionEvent';
 
 export class RoomSessionChatEvent extends RoomSessionEvent
@@ -17,6 +17,9 @@ export class RoomSessionChatEvent extends RoomSessionEvent
     public static CHAT_TYPE_PET_REBREED_FERTILIZE: number = 8;
     public static CHAT_TYPE_PET_SPEED_FERTILIZE: number = 9;
     public static CHAT_TYPE_MUTE_REMAINING: number = 10;
+    // AIR 13 `SpecialSystemChat` (1971): RoomChatHandler.onSpecialSystemChat
+    // dispatches chat type 12 with the specialSystemType in extraParam.
+    public static CHAT_TYPE_SPECIAL_SYSTEM: number = 12;
 
     private _objectId: number;
     private _message: string;
@@ -32,15 +35,16 @@ export class RoomSessionChatEvent extends RoomSessionEvent
     private _prefixFont: string;
     private _nickIcon: string;
     private _displayOrder: string;
+    private _bubbleWidthOverride: number;
 
-    constructor(type: string, session: IRoomSession, objectId: number, message: string, chatType: number, style: number = 0, chatColours: string = '', links: string[] = null, extraParam: number = -1, prefixText: string = '', prefixColor: string = '', prefixIcon: string = '', prefixEffect: string = '', prefixFont: string = '', nickIcon: string = '', displayOrder: string = 'icon-prefix-name')
+    constructor(type: string, session: IRoomSession, objectId: number, message: string, chatType: number, style: number = 0, chatColours: string = '', links: string[] = null, extraParam: number = -1, prefixText: string = '', prefixColor: string = '', prefixIcon: string = '', prefixEffect: string = '', prefixFont: string = '', nickIcon: string = '', displayOrder: string = 'icon-prefix-name', bubbleWidthOverride: number = -1)
     {
         super(type, session);
 
         this._objectId = objectId;
         this._message = message;
         this._chatType = chatType;
-		this._chatColours = chatColours;
+        this._chatColours = chatColours;
         this._links = links;
         this._extraParam = extraParam;
         this._style = style;
@@ -51,6 +55,7 @@ export class RoomSessionChatEvent extends RoomSessionEvent
         this._prefixFont = prefixFont;
         this._nickIcon = nickIcon;
         this._displayOrder = displayOrder;
+        this._bubbleWidthOverride = bubbleWidthOverride;
     }
 
     public get objectId(): number
@@ -83,7 +88,7 @@ export class RoomSessionChatEvent extends RoomSessionEvent
         return this._style;
     }
 
-	public get chatColours(): string
+    public get chatColours(): string
     {
         return this._chatColours;
     }
@@ -121,5 +126,11 @@ export class RoomSessionChatEvent extends RoomSessionEvent
     public get displayOrder(): string
     {
         return this._displayOrder;
+    }
+
+    /** -1 when the message follows the room setting; otherwise 0 wide, 1 normal, 2 thin. */
+    public get bubbleWidthOverride(): number
+    {
+        return this._bubbleWidthOverride;
     }
 }

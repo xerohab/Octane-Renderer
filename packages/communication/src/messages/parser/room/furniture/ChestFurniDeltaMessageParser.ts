@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 import { ChestFurniStoredItemParser, IChestFurniStoredItem } from './ChestFurniStoredItemParser';
 
 /** Furni-chest incremental update (official Sola wire shape, header 9323). */
@@ -40,7 +40,16 @@ export class ChestFurniDeltaMessageParser implements IMessageParser
         return true;
     }
 
-    public get chestId(): number { return this._chestId; }
-    public get removedIds(): number[] { return this._removedIds; }
-    public get added(): IChestFurniStoredItem[] { return this._added; }
+    public get chestId(): number
+    {
+        return this._chestId;
+    }
+    public get removedIds(): number[]
+    {
+        return this._removedIds;
+    }
+    public get added(): IChestFurniStoredItem[]
+    {
+        return this._added;
+    }
 }

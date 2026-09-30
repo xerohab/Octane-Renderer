@@ -1,10 +1,10 @@
-import { IMessageComposer } from '@nitrots/api';
+import { IMessageComposer } from '@octane/api';
 
 export class RoomUnitChatComposer implements IMessageComposer<ConstructorParameters<typeof RoomUnitChatComposer>>
 {
     private _data: ConstructorParameters<typeof RoomUnitChatComposer>;
 
-     constructor(message: string, styleId: number = 0, chatColour: string = '')
+    constructor(message: string, styleId: number = 0, chatColour: string = '')
     {
         this._data = [message, styleId, chatColour];
     }

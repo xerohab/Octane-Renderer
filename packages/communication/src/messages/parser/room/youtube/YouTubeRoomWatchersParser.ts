@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 
 export class YouTubeRoomWatchersParser implements IMessageParser
 {
@@ -23,5 +23,8 @@ export class YouTubeRoomWatchersParser implements IMessageParser
         return true;
     }
 
-    public get watcherIds(): number[] { return this._watcherIds; }
+    public get watcherIds(): number[]
+    {
+        return this._watcherIds;
+    }
 }

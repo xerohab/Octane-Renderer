@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { RestoreClientMessageParser } from '../../parser';
 
 export class RestoreClientMessageEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class RestoreClientMessageEvent extends MessageEvent implements IMessageE
 
     public getParser(): RestoreClientMessageParser
     {
-        return this.parser as RestoreClientMessageParser;
+        return this.parser;
     }
 }

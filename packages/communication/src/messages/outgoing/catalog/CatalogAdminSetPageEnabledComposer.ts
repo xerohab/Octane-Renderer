@@ -1,4 +1,4 @@
-import { IMessageComposer } from '@nitrots/api';
+import { IMessageComposer } from '@octane/api';
 
 export class CatalogAdminSetPageEnabledComposer implements IMessageComposer<ConstructorParameters<typeof CatalogAdminSetPageEnabledComposer>>
 {
@@ -9,6 +9,12 @@ export class CatalogAdminSetPageEnabledComposer implements IMessageComposer<Cons
         this._data = [ pageId, enabled, catalogMode, draftVersionId, expectedRevision, lockToken, summary, operationId ];
     }
 
-    dispose(): void { this._data = null; }
-    public getMessageArray() { return this._data; }
+    dispose(): void
+    {
+        this._data = null;
+    }
+    public getMessageArray()
+    {
+        return this._data;
+    }
 }

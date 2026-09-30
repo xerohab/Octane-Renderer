@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 import { AchievementResolutionData } from '../../inventory';
 
 export class AchievementResolutionsMessageParser implements IMessageParser
@@ -9,6 +9,10 @@ export class AchievementResolutionsMessageParser implements IMessageParser
 
     public flush(): boolean
     {
+        this._stuffId = -1;
+        this._achievements = [];
+        this._endTime = -1;
+
         return true;
     }
 
@@ -17,6 +21,7 @@ export class AchievementResolutionsMessageParser implements IMessageParser
         if(!wrapper) return false;
 
         this._stuffId = wrapper.readInt();
+        this._achievements = [];
         const count = wrapper.readInt();
         let i = 0;
         while(i < count)

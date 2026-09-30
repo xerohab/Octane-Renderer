@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 
 export class WheelResultParser implements IMessageParser
 {
@@ -20,5 +20,8 @@ export class WheelResultParser implements IMessageParser
         return true;
     }
 
-    public get prizeId(): number { return this._prizeId; }
+    public get prizeId(): number
+    {
+        return this._prizeId;
+    }
 }

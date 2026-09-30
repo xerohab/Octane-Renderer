@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { CancelMysteryBoxWaitMessageParser } from '../../parser/mysterybox';
 
 export class CancelMysteryBoxWaitMessageEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class CancelMysteryBoxWaitMessageEvent extends MessageEvent implements IM
 
     public getParser(): CancelMysteryBoxWaitMessageParser
     {
-        return this.parser as CancelMysteryBoxWaitMessageParser;
+        return this.parser;
     }
 }

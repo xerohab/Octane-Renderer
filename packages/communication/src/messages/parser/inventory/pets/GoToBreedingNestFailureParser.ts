@@ -1,4 +1,4 @@
-﻿import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+﻿import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 
 export class GoToBreedingNestFailureParser implements IMessageParser
 {
@@ -8,11 +8,17 @@ export class GoToBreedingNestFailureParser implements IMessageParser
 
     public flush(): boolean
     {
+        this._reason = 0;
+
         return true;
     }
 
     public parse(wrapper: IMessageDataWrapper): boolean
     {
+        if(!wrapper) return false;
+
+        if((typeof wrapper.remainingBytes === 'number') && (wrapper.remainingBytes < 4)) return false;
+
         this._reason = wrapper.readInt();
 
         return true;

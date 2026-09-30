@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { ChatReviewSessionDetachedMessageParser } from '../../parser';
 
 export class ChatReviewSessionDetachedMessageEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class ChatReviewSessionDetachedMessageEvent extends MessageEvent implemen
 
     public getParser(): ChatReviewSessionDetachedMessageParser
     {
-        return this.parser as ChatReviewSessionDetachedMessageParser;
+        return this.parser;
     }
 }

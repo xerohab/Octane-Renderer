@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 
 export interface ITraxEditorSong
 {
@@ -49,8 +49,20 @@ export class TraxEditorSongsParser implements IMessageParser
         return true;
     }
 
-    public get maxSongs(): number { return this._maxSongs; }
-    public get costCurrency(): number { return this._costCurrency; }
-    public get costAmount(): number { return this._costAmount; }
-    public get songs(): ITraxEditorSong[] { return this._songs; }
+    public get maxSongs(): number
+    {
+        return this._maxSongs;
+    }
+    public get costCurrency(): number
+    {
+        return this._costCurrency;
+    }
+    public get costAmount(): number
+    {
+        return this._costAmount;
+    }
+    public get songs(): ITraxEditorSong[]
+    {
+        return this._songs;
+    }
 }

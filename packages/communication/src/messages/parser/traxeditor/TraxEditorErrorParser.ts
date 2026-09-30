@@ -1,4 +1,4 @@
-import { IMessageDataWrapper, IMessageParser } from '@nitrots/api';
+import { IMessageDataWrapper, IMessageParser } from '@octane/api';
 
 export class TraxEditorErrorParser implements IMessageParser
 {
@@ -26,5 +26,8 @@ export class TraxEditorErrorParser implements IMessageParser
         return true;
     }
 
-    public get errorCode(): number { return this._errorCode; }
+    public get errorCode(): number
+    {
+        return this._errorCode;
+    }
 }

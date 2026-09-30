@@ -1,5 +1,5 @@
-import { IMessageEvent } from '@nitrots/api';
-import { MessageEvent } from '@nitrots/events';
+import { IMessageEvent } from '@octane/api';
+import { MessageEvent } from '@octane/events';
 import { TargetedOfferNotFoundParser } from '../../parser';
 
 export class TargetedOfferNotFoundEvent extends MessageEvent implements IMessageEvent
@@ -11,6 +11,6 @@ export class TargetedOfferNotFoundEvent extends MessageEvent implements IMessage
 
     public getParser(): TargetedOfferNotFoundParser
     {
-        return this.parser as TargetedOfferNotFoundParser;
+        return this.parser;
     }
 }
