@@ -29,9 +29,21 @@ export class RoomManager implements IRoomManager, IRoomInstanceContainer
 
             const contentType = event.contentType;
 
+            console.warn('[CLOTHING-ROOM-DEBUG] CONTENT EVENT', {
+                eventType: event.type,
+                contentType,
+                collectionExists: !!GetRoomContentLoader().getCollection(contentType),
+                pendingBefore: [...this._pendingContentTypes]
+            });
+
             if(this._pendingContentTypes.indexOf(contentType) >= 0) return;
 
             this._pendingContentTypes.push(contentType);
+
+            console.warn('[CLOTHING-ROOM-DEBUG] QUEUED', {
+                contentType,
+                pendingAfter: [...this._pendingContentTypes]
+            });
         };
 
         GetEventDispatcher().addEventListener(RoomContentLoadedEvent.RCLE_SUCCESS, this._contentLoadedCallback);
@@ -206,9 +218,22 @@ export class RoomManager implements IRoomManager, IRoomInstanceContainer
 
     private reinitializeRoomObjectsByType(type: string): void
     {
+        console.warn('[CLOTHING-ROOM-DEBUG] REINIT ENTER', {
+            type,
+            roomCount: this._rooms.size
+        });
+
         if(!type || !GetRoomContentLoader()) return;
 
         const asset = GetRoomContentLoader().getCollection(type);
+
+        console.warn('[CLOTHING-ROOM-DEBUG] REINIT ASSET', {
+            type,
+            collectionExists: !!asset,
+            assetName: asset?.name,
+            visualizationType: asset?.data?.visualizationType,
+            logicType: asset?.data?.logicType
+        });
 
         if(!asset) return;
 
@@ -227,6 +252,17 @@ export class RoomManager implements IRoomManager, IRoomInstanceContainer
                 for(const object of manager.objects.getValues())
                 {
                     if(!object || object.type !== type) continue;
+
+                    console.warn('[CLOTHING-ROOM-DEBUG] MATCHED OBJECT', {
+                        type,
+                        roomId: room.id,
+                        category,
+                        objectId: object.id,
+                        objectType: object.type,
+                        wasReady: object.isReady,
+                        visualization,
+                        logic
+                    });
 
                     const visualizationInstance = GetRoomObjectVisualizationFactory().getVisualization(visualization);
 
@@ -252,6 +288,18 @@ export class RoomManager implements IRoomManager, IRoomInstanceContainer
                             }
 
                             object.isReady = true;
+
+                            console.warn('[CLOTHING-ROOM-DEBUG] REINIT COMPLETE', {
+                                type,
+                                roomId: room.id,
+                                category,
+                                objectId: object.id,
+                                objectType: object.type,
+                                isReady: object.isReady,
+                                visualization,
+                                logic,
+                                logicClass: logicInstance?.constructor?.name
+                            });
 
                             if(this._listener) this._listener.objectInitialized(room.id, object.id, category);
                         }
@@ -315,6 +363,13 @@ export class RoomManager implements IRoomManager, IRoomInstanceContainer
             const type = this._pendingContentTypes.shift();
 
             const collection = GetRoomContentLoader().getCollection(type);
+
+            console.warn('[CLOTHING-ROOM-DEBUG] PROCESS PENDING', {
+                type,
+                collectionExists: !!collection,
+                visualizationType: collection?.data?.visualizationType,
+                logicType: collection?.data?.logicType
+            });
 
             if(!collection)
             {
